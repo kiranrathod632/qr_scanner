@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-50 dark:bg-[#0c0f17] text-slate-800 dark:text-slate-100 font-sans antialiased transition-colors duration-200;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-grotesk tracking-tight text-slate-900 dark:text-white;
+  }
+}
+
+/* Card & Surface Classes (White & Blue Palette with Dark Mode) */
+.admin-card {
+  @apply bg-white dark:bg-[#121622] border border-slate-200/90 dark:border-[#1e2436] rounded-2xl shadow-sm transition-all;
+}
+
+.admin-btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-500/20 hover:bg-blue-700 active:scale-[0.98] transition disabled:opacity-50;
+}
+
+.admin-btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2234] hover:border-slate-300 active:scale-[0.98] transition;
+}
+
+/* Custom Minimal Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #2a334a;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}

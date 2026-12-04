@@ -1,0 +1,72 @@
+import express from "express";
+import dotenv from "dotenv";
+import cors from "cors";
+import dns from "node:dns";
+import { connectDB } from "./lib/db.js";
+import RoleRoutes from "./routes/Admin/role.js";
+import UserRoutes from "./routes/user.js";
+import CustomerRoutes from "./routes/customer.js";
+import VehicleRoutes from "./routes/vehicle.js";
+import EmergencyContactRoutes from "./routes/emergencyContact.js";
+import AdminRoutes from "./routes/Admin/index.js";
+import { ensureDefaults } from "./seed/initDefaults.js";
+import { notFound, errorHandler } from "./middlewares/errorHandler.js";
+
+dotenv.config();
+
+const app = express();
+dns.setServers(["8.8.8.8", "8.8.4.4"]);
+app.use(
+  cors({
+    origin: [
+      "http://localhost:5175",
+      "http://localhost:5176",
+      "http://127.0.0.1:5175",
+      "http://127.0.0.1:5176",
+    ],
+    credentials: true,
+  })
+);
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Health Check (Public)
+app.get("/api/health", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "QR Vehicle Scanner Backend API is running smoothly.",
+  });
+});
+
+// API Routes
+app.use("/api/role", RoleRoutes);
+app.use("/api/user", UserRoutes);
+app.use("/api/customer", CustomerRoutes);
+app.use("/api/vehicle", VehicleRoutes);
+app.use("/api/emergency-contact", EmergencyContactRoutes);
+app.use("/api/admin", AdminRoutes);
+
+// Error Handling
+app.use(notFound);
+app.use(errorHandler);
+
+const PORT = process.env.PORT || 5000;
+
+const startServer = async () => {
+  try {
+    await connectDB();
+    await ensureDefaults();
+
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Failed to start server:", error.message);
+    process.exit(1);
+  }
+};
+
+startServer();
+
+export default app;
