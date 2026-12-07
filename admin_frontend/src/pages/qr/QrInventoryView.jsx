@@ -274,24 +274,26 @@ export default function QrInventoryView() {
               <thead>
                 <tr className="border-b border-slate-200 dark:border-[#1e2436] text-[11px] font-bold font-grotesk text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                   <th className="py-3 px-3">Seller / Seller Admin</th>
+                  <th className="py-3 px-3">City & Phone</th>
                   <th className="py-3 px-3">Role</th>
                   <th className="py-3 px-3 text-center">Assigned Qty</th>
                   <th className="py-3 px-3">QR Range</th>
                   <th className="py-3 px-3">Active / Deactive</th>
                   <th className="py-3 px-3">Payment Status</th>
+                  <th className="py-3 px-3">Paid / Unpaid</th>
                   <th className="py-3 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-[#1a2030]">
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="py-6 text-center text-slate-400">
+                    <td colSpan={9} className="py-6 text-center text-slate-400">
                       Loading partner QR allocations...
                     </td>
                   </tr>
                 ) : sellerSummaries.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-6 text-center text-slate-400">
+                    <td colSpan={9} className="py-6 text-center text-slate-400">
                       No QRs currently assigned to any Seller or Seller Admin.
                     </td>
                   </tr>
@@ -301,13 +303,12 @@ export default function QrInventoryView() {
                       key={s.partnerId}
                       className="hover:bg-slate-50/80 dark:hover:bg-[#161c2b]/50 transition"
                     >
-                      <td className="py-3 px-3">
-                        <div className="font-bold font-grotesk text-slate-900 dark:text-white text-sm">
-                          {s.partnerName}
-                        </div>
-                        <div className="text-[10px] text-slate-400">
-                          {s.city} • {s.phone}
-                        </div>
+                      <td className="py-3 px-3 font-bold font-grotesk text-slate-900 dark:text-white text-sm">
+                        {s.partnerName}
+                      </td>
+
+                      <td className="py-3 px-3 text-slate-500 dark:text-slate-400 font-mono">
+                        {s.city} • {s.phone}
                       </td>
 
                       <td className="py-3 px-3">
@@ -352,9 +353,10 @@ export default function QrInventoryView() {
                         >
                           {s.paymentStatus}
                         </span>
-                        <div className="text-[10px] text-slate-400 mt-0.5 font-mono">
-                          {s.paidCount} Paid / {s.unpaidCount} Unpaid
-                        </div>
+                      </td>
+
+                      <td className="py-3 px-3 text-slate-500 dark:text-slate-400 font-mono">
+                        {s.paidCount} Paid / {s.unpaidCount} Unpaid
                       </td>
 
                       <td className="py-3 px-3 text-right">
@@ -378,7 +380,9 @@ export default function QrInventoryView() {
               <thead>
                 <tr className="border-b border-slate-200 dark:border-[#1e2436] text-[11px] font-bold font-grotesk text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                   <th className="py-3 px-3">Tag Code</th>
-                  {!isSeller && <th className="py-3 px-3">Current Location / Seller</th>}
+                  <th className="py-3 px-3">Batch</th>
+                  {!isSeller && <th className="py-3 px-3">Assigned To</th>}
+                  {!isSeller && <th className="py-3 px-3">Role</th>}
                   {isSeller ? (
                     <>
                       <th className="py-3 px-3">Owner Name</th>
@@ -402,13 +406,13 @@ export default function QrInventoryView() {
               <tbody className="divide-y divide-slate-100 dark:divide-[#1a2030]">
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="py-6 text-center text-slate-400">
+                    <td colSpan={isSeller ? 8 : 9} className="py-6 text-center text-slate-400">
                       Loading inventory...
                     </td>
                   </tr>
                 ) : inventory.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-6 text-center text-slate-400">
+                    <td colSpan={isSeller ? 8 : 9} className="py-6 text-center text-slate-400">
                       No QR tags matching filter.
                     </td>
                   </tr>
@@ -429,19 +433,21 @@ export default function QrInventoryView() {
                           <span className="font-mono font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900/40">
                             {item.tagId}
                           </span>
-                          <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                            Batch: {item.batch}
-                          </div>
+                        </td>
+
+                        <td className="py-3 px-3 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                          {item.batch}
                         </td>
 
                         {!isSeller && (
-                          <td className="py-3 px-3">
-                            <div className="font-medium text-slate-800 dark:text-slate-200">
-                              {item.assignedTo}
-                            </div>
-                            {item.hasAssignee && item.assignedToRole && (
-                              <div className="text-[10px] text-slate-400">{item.assignedToRole}</div>
-                            )}
+                          <td className="py-3 px-3 font-medium text-slate-800 dark:text-slate-200">
+                            {item.assignedTo}
+                          </td>
+                        )}
+
+                        {!isSeller && (
+                          <td className="py-3 px-3 text-[11px] text-slate-500 dark:text-slate-400">
+                            {item.hasAssignee && item.assignedToRole ? item.assignedToRole : '—'}
                           </td>
                         )}
 
@@ -496,17 +502,11 @@ export default function QrInventoryView() {
                         {isSeller && (
                           <td className="py-3 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">
                             {item.activationDate !== '—' ? (
-                              <div>
-                                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                                  {item.activationDate}
-                                </span>
-                                <div className="text-[10px] text-slate-400">Activated</div>
-                              </div>
+                              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                                {item.activationDate} (Activated)
+                              </span>
                             ) : (
-                              <div>
-                                <span>{item.assignedDate || '—'}</span>
-                                <div className="text-[10px] text-slate-400">Assigned</div>
-                              </div>
+                              <span>{item.assignedDate || '—'} (Assigned)</span>
                             )}
                           </td>
                         )}

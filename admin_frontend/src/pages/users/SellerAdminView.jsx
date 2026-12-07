@@ -341,12 +341,15 @@ export default function SellerAdminView() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#1e2436] text-[11px] font-bold font-grotesk text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                <th className="py-3 px-3">ID</th>
                 <th className="py-3 px-3">Distributor Organization</th>
-                <th className="py-3 px-3">Manager Contact</th>
+                <th className="py-3 px-3">Manager Name</th>
+                <th className="py-3 px-3">Mobile Number</th>
                 <th className="py-3 px-3">Assigned Territory</th>
                 <th className="py-3 px-3 text-center">Managed Sellers</th>
                 <th className="py-3 px-3 text-center">QRs (Sold / Assigned)</th>
                 <th className="py-3 px-3">Payment Status</th>
+                <th className="py-3 px-3">Paid / Billed</th>
                 <th className="py-3 px-3">Status</th>
                 <th className="py-3 px-3 text-right">Actions</th>
               </tr>
@@ -354,31 +357,33 @@ export default function SellerAdminView() {
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a2030]">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-6 text-center text-slate-400">
+                  <td colSpan={11} className="py-6 text-center text-slate-400">
                     Loading distributors...
                   </td>
                 </tr>
               ) : filteredAdmins.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-6 text-center text-slate-400">
+                  <td colSpan={11} className="py-6 text-center text-slate-400">
                     No distributors found.
                   </td>
                 </tr>
               ) : (
                 filteredAdmins.map((admin) => (
                   <tr key={admin._id} className="hover:bg-slate-50/80 dark:hover:bg-[#161c2b]/50 transition group">
-                    <td className="py-3 px-3">
-                      <div className="font-bold font-grotesk text-slate-900 dark:text-white text-sm">
-                        {admin.distributorName}
-                      </div>
-                      <div className="text-[10px] font-mono text-slate-400 mt-0.5">
-                        ID: {admin.id}
-                      </div>
+                    <td className="py-3 px-3 font-mono text-[11px] text-slate-500">
+                      {admin.id}
                     </td>
 
-                    <td className="py-3 px-3">
-                      <div className="font-bold text-slate-800 dark:text-slate-200">{admin.name}</div>
-                      <div className="font-mono text-[11px] text-slate-500">{admin.phone}</div>
+                    <td className="py-3 px-3 font-bold font-grotesk text-slate-900 dark:text-white text-sm">
+                      {admin.distributorName}
+                    </td>
+
+                    <td className="py-3 px-3 font-bold text-slate-800 dark:text-slate-200">
+                      {admin.name}
+                    </td>
+
+                    <td className="py-3 px-3 font-mono text-slate-600 dark:text-slate-300">
+                      {admin.phone || '—'}
                     </td>
 
                     <td className="py-3 px-3">
@@ -410,12 +415,14 @@ export default function SellerAdminView() {
                       >
                         {admin.paymentStatus || 'No Orders'}
                       </span>
-                      {(admin.totalBilled || 0) > 0 && (
-                        <div className="text-[10px] font-mono text-slate-500 mt-0.5">
-                          Paid ₹{Number(admin.totalPaid || 0).toLocaleString('en-IN')} / ₹
-                          {Number(admin.totalBilled || 0).toLocaleString('en-IN')}
-                        </div>
-                      )}
+                    </td>
+
+                    <td className="py-3 px-3 font-mono text-slate-600 dark:text-slate-300">
+                      {(admin.totalBilled || 0) > 0
+                        ? `₹${Number(admin.totalPaid || 0).toLocaleString('en-IN')} / ₹${Number(
+                            admin.totalBilled || 0
+                          ).toLocaleString('en-IN')}`
+                        : '—'}
                     </td>
 
                     <td className="py-3 px-3">
@@ -460,7 +467,7 @@ export default function SellerAdminView() {
       {/* Add / Edit Seller Admin Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="admin-card w-full max-w-lg overflow-hidden shadow-2xl">
+          <div className="admin-card w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-[#1e2436] flex items-center justify-between">
               <h3 className="text-lg font-bold font-grotesk text-slate-900 dark:text-white">
                 {editingAdmin ? 'Edit Seller Admin' : 'Add New Seller Admin'}
@@ -521,13 +528,13 @@ export default function SellerAdminView() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                    Login Email
+                    Login Email <span className="text-slate-400 font-normal normal-case">(Optional)</span>
                   </label>
                   <input
                     type="email"
                     value={formEmail}
                     onChange={(e) => setFormEmail(e.target.value)}
-                    placeholder="distributor@ridetag.in"
+                    placeholder="distributor@ridetag.in (optional)"
                     className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
                   />
                 </div>
@@ -623,7 +630,9 @@ export default function SellerAdminView() {
                 </h3>
                 {details?.admin && (
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {details.admin.name} • {details.admin.phone} • {details.admin.email} • {details.admin.territory}
+                    {[details.admin.name, details.admin.phone, details.admin.email, details.admin.territory]
+                      .filter(Boolean)
+                      .join(' • ')}
                   </p>
                 )}
               </div>
@@ -727,8 +736,10 @@ export default function SellerAdminView() {
                       <table className="w-full text-left text-xs border-collapse">
                         <thead>
                           <tr className="border-b border-slate-200 dark:border-[#1e2436] bg-slate-50 dark:bg-[#141824] text-[10px] font-bold font-grotesk text-slate-400 uppercase tracking-wider">
-                            <th className="py-2.5 px-3">Order & Date</th>
-                            <th className="py-2.5 px-3">QR Range & Qty</th>
+                            <th className="py-2.5 px-3">Order ID</th>
+                            <th className="py-2.5 px-3">Date &amp; Mode</th>
+                            <th className="py-2.5 px-3">QR Range</th>
+                            <th className="py-2.5 px-3">Qty &amp; Status</th>
                             <th className="py-2.5 px-3">Total Bill</th>
                             <th className="py-2.5 px-3">Paid</th>
                             <th className="py-2.5 px-3">Pending</th>
@@ -739,22 +750,24 @@ export default function SellerAdminView() {
                         <tbody className="divide-y divide-slate-100 dark:divide-[#1a2030]">
                           {details.orders.length === 0 ? (
                             <tr>
-                              <td colSpan={7} className="py-6 text-center text-slate-400">
+                              <td colSpan={9} className="py-6 text-center text-slate-400">
                                 No QR stock sold to this distributor yet. Click &ldquo;Sell / Allocate More QRs&rdquo; to assign QRs.
                               </td>
                             </tr>
                           ) : (
                             details.orders.map((o) => (
                               <tr key={o._id} className="hover:bg-slate-50/70 dark:hover:bg-[#161c2b]/40">
-                                <td className="py-2.5 px-3">
-                                  <div className="font-mono font-bold text-slate-900 dark:text-white">{o.id}</div>
-                                  <div className="text-[10px] text-slate-400">{o.orderDate} • {o.paymentMode}</div>
+                                <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-white">
+                                  {o.id}
                                 </td>
-                                <td className="py-2.5 px-3">
-                                  <div className="font-mono font-bold text-blue-600 dark:text-blue-400">
-                                    {o.tagRange !== '—' ? o.tagRange : o.packType}
-                                  </div>
-                                  <div className="text-[10px] text-slate-400">{o.quantity} QRs • {o.dispatchStatus}</div>
+                                <td className="py-2.5 px-3 text-[11px] text-slate-500 dark:text-slate-400">
+                                  {o.orderDate} • {o.paymentMode}
+                                </td>
+                                <td className="py-2.5 px-3 font-mono font-bold text-blue-600 dark:text-blue-400">
+                                  {o.tagRange !== '—' ? o.tagRange : o.packType}
+                                </td>
+                                <td className="py-2.5 px-3 text-[11px] text-slate-500 dark:text-slate-400">
+                                  {o.quantity} QRs • {o.dispatchStatus}
                                 </td>
                                 <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-white">
                                   ₹{o.totalAmount.toLocaleString('en-IN')}
@@ -840,7 +853,7 @@ export default function SellerAdminView() {
       {/* Sell / Allocate QRs to Seller Admin Sub-Modal */}
       {sellModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="admin-card w-full max-w-lg overflow-hidden shadow-2xl">
+          <div className="admin-card w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-[#1e2436] flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold font-grotesk text-slate-900 dark:text-white">
@@ -865,7 +878,7 @@ export default function SellerAdminView() {
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                     Prefix
@@ -927,7 +940,7 @@ export default function SellerAdminView() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                     Rate / QR (₹)
@@ -977,8 +990,8 @@ export default function SellerAdminView() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setSellPaidAmount(sellTotalAmount)}
@@ -1011,7 +1024,7 @@ export default function SellerAdminView() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                     Payment Mode
@@ -1066,7 +1079,7 @@ export default function SellerAdminView() {
       {/* Record Payment Sub-Modal */}
       {payModalOrder && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="admin-card w-full max-w-md overflow-hidden shadow-2xl">
+          <div className="admin-card w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="p-4 border-b border-slate-200 dark:border-[#1e2436] flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold font-grotesk text-slate-900 dark:text-white">
@@ -1100,7 +1113,7 @@ export default function SellerAdminView() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                     Payment Mode

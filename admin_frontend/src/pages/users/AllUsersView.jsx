@@ -56,7 +56,7 @@ export default function AllUsersView() {
             User Directory
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Centralized registry of all Seller Admins, Retail Sellers, and Registered Vehicle Owners.
+            Centralized registry of all Seller Admins, Retail Sellers, and Admin Staff.
           </p>
         </div>
       </div>
@@ -73,8 +73,7 @@ export default function AllUsersView() {
             {[
               { key: 'all', label: 'All Users' },
               { key: 'seller_admin', label: 'Seller Admins' },
-              { key: 'seller', label: 'Sellers' },
-              { key: 'customer', label: 'Customers' }
+              { key: 'seller', label: 'Sellers' }
             ].map((tab) => (
               <button
                 key={tab.key}
@@ -106,10 +105,12 @@ export default function AllUsersView() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#1e2436] text-[11px] font-bold font-grotesk text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                <th className="py-3 px-3">User Profile</th>
-                <th className="py-3 px-3">Contact</th>
+                <th className="py-3 px-3">ID</th>
+                <th className="py-3 px-3">Full Name</th>
+                <th className="py-3 px-3">Mobile Number</th>
+                <th className="py-3 px-3">Email</th>
                 <th className="py-3 px-3">Role</th>
-                <th className="py-3 px-3">Linked Organization / Vehicle</th>
+                <th className="py-3 px-3">Linked Organization</th>
                 <th className="py-3 px-3">City</th>
                 <th className="py-3 px-3">Status</th>
                 <th className="py-3 px-3 text-right">Actions</th>
@@ -118,40 +119,40 @@ export default function AllUsersView() {
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a2030]">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-slate-400">
+                  <td colSpan={9} className="py-6 text-center text-slate-400">
                     Loading user directory...
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-slate-400">
+                  <td colSpan={9} className="py-6 text-center text-slate-400">
                     No users found.
                   </td>
                 </tr>
               ) : (
                 users.map((user) => (
                   <tr key={user._id} className="hover:bg-slate-50/80 dark:hover:bg-[#161c2b]/50 transition group">
-                    <td className="py-3 px-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-bold font-grotesk text-xs flex items-center justify-center border border-blue-200 dark:border-blue-900/40">
-                          {(user.name || 'US').slice(0, 2).toUpperCase()}
-                        </div>
-                        <div>
-                          <div className="font-bold font-grotesk text-slate-900 dark:text-white">
-                            {user.name}
-                          </div>
-                          <div className="text-[10px] font-mono text-slate-400">
-                            {user.id}
-                          </div>
-                        </div>
-                      </div>
+                    <td className="py-3 px-3 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                      {user.id}
                     </td>
 
                     <td className="py-3 px-3">
-                      <div className="font-mono text-slate-700 dark:text-slate-300 font-medium">
-                        {user.phone}
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-bold font-grotesk text-[11px] flex items-center justify-center border border-blue-200 dark:border-blue-900/40 shrink-0">
+                          {(user.name || 'US').slice(0, 2).toUpperCase()}
+                        </div>
+                        <span className="font-bold font-grotesk text-slate-900 dark:text-white">
+                          {user.name}
+                        </span>
                       </div>
-                      <div className="text-[10px] text-slate-400">{user.email}</div>
+                    </td>
+
+                    <td className="py-3 px-3 font-mono text-slate-700 dark:text-slate-300 font-medium">
+                      {user.phone}
+                    </td>
+
+                    <td className="py-3 px-3 text-slate-500 dark:text-slate-400">
+                      {user.email || '—'}
                     </td>
 
                     <td className="py-3 px-3">

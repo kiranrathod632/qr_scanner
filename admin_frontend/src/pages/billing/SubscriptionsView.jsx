@@ -69,7 +69,9 @@ export default function SubscriptionsView() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#1e2436] text-[11px] font-bold font-grotesk text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                <th className="py-3 px-3">Subscription ID & Owner</th>
+                <th className="py-3 px-3">Subscription ID</th>
+                <th className="py-3 px-3">Owner Name</th>
+                <th className="py-3 px-3">Phone</th>
                 <th className="py-3 px-3">Vehicle Details</th>
                 <th className="py-3 px-3">Plan Tier</th>
                 <th className="py-3 px-3">Amount</th>
@@ -81,26 +83,29 @@ export default function SubscriptionsView() {
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a2030]">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-slate-400">
+                  <td colSpan={9} className="py-6 text-center text-slate-400">
                     Loading subscriptions...
                   </td>
                 </tr>
               ) : filteredSubs.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-slate-400">
+                  <td colSpan={9} className="py-6 text-center text-slate-400">
                     No subscriptions found.
                   </td>
                 </tr>
               ) : (
                 filteredSubs.map((sub) => (
                   <tr key={sub._id} className="hover:bg-slate-50/80 dark:hover:bg-[#161c2b]/50 transition group">
-                    <td className="py-3 px-3">
-                      <div className="font-bold font-grotesk text-slate-900 dark:text-white text-sm">
-                        {sub.customerName}
-                      </div>
-                      <div className="text-[10px] font-mono text-slate-400">
-                        {sub.id} • {sub.phone}
-                      </div>
+                    <td className="py-3 px-3 font-mono text-slate-500 dark:text-slate-400">
+                      {sub.id}
+                    </td>
+
+                    <td className="py-3 px-3 font-bold font-grotesk text-slate-900 dark:text-white text-sm">
+                      {sub.customerName}
+                    </td>
+
+                    <td className="py-3 px-3 font-mono text-slate-600 dark:text-slate-300">
+                      {sub.phone}
                     </td>
 
                     <td className="py-3 px-3 font-mono font-bold text-slate-800 dark:text-slate-200">

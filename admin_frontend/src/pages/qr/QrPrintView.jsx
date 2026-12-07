@@ -106,7 +106,7 @@ export default function QrPrintView() {
             <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
               Layout Template (Stickers per Sheet)
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {['6', '12', '24'].map((count) => (
                 <button
                   key={count}
@@ -165,8 +165,8 @@ export default function QrPrintView() {
             </span>
           </div>
 
-          <div className="p-4 bg-slate-100 dark:bg-[#0c0f17] rounded-xl border border-slate-200 dark:border-[#1e2436]">
-            <div className={`grid ${sheetLayout === '6' ? 'grid-cols-2 gap-4' : 'grid-cols-3 gap-2.5'} bg-white p-6 rounded-lg shadow-inner min-h-[420px]`}>
+          <div className="p-2.5 sm:p-4 bg-slate-100 dark:bg-[#0c0f17] rounded-xl border border-slate-200 dark:border-[#1e2436]">
+            <div className={`grid ${sheetLayout === '6' ? 'grid-cols-1 sm:grid-cols-2 gap-4' : 'grid-cols-2 sm:grid-cols-3 gap-2.5'} bg-white p-3 sm:p-6 rounded-lg shadow-inner min-h-[420px]`}>
               {tags.length === 0 ? (
                 <div className="col-span-full flex items-center justify-center text-xs text-slate-400">
                   Generate a QR batch first to preview printable stickers.

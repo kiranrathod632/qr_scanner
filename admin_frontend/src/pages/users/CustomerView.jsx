@@ -11,10 +11,12 @@ import {
   Eye,
   Car,
   QrCode,
-  ScanLine
+  ScanLine,
+  Trash2
 } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import QrScannerInput from '../../components/QrScannerInput';
 
 const EMERGENCY_RELATIONS = [
   'Father',
@@ -42,12 +44,37 @@ export default function CustomerView() {
   const [submitting, setSubmitting] = useState(false);
   const [availableTags, setAvailableTags] = useState([]);
   const [canActivateTag, setCanActivateTag] = useState(false);
+  const [verifiedTagObj, setVerifiedTagObj] = useState(null);
+
+  // Link QR to Existing Customer modal state
+  const [linkModalCustomer, setLinkModalCustomer] = useState(null);
+  const [linkTagObj, setLinkTagObj] = useState(null);
+  const [linkVehicleNumber, setLinkVehicleNumber] = useState('');
+  const [linkVehicleType, setLinkVehicleType] = useState('Car');
+  const [linkVehicleModel, setLinkVehicleModel] = useState('');
+  const [linkMarkPaid, setLinkMarkPaid] = useState(false);
+  const [linkActivate, setLinkActivate] = useState(false);
+  const [linkError, setLinkError] = useState('');
+  const [linkSubmitting, setLinkSubmitting] = useState(false);
 
   // Eye Details modal state
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState('');
   const [customerDetails, setCustomerDetails] = useState(null);
+  const [detailAddEcOpen, setDetailAddEcOpen] = useState(false);
+  const [detailEcForm, setDetailEcForm] = useState({
+    full_name: '',
+    mobile_number: '',
+    relationship: 'Friend'
+  });
+  const [detailEcBusy, setDetailEcBusy] = useState(false);
+
+  const emptyEmergencyContact = () => ({
+    full_name: '',
+    mobile_number: '',
+    relationship: 'Friend'
+  });
 
   const [form, setForm] = useState({
     full_name: '',
@@ -59,9 +86,7 @@ export default function CustomerView() {
     vehicle_number: '',
     vehicle_type: 'Car',
     vehicle_model: '',
-    emergency_contact_name: '',
-    emergency_contact_number: '',
-    emergency_contact_relationship: 'Friend',
+    emergency_contacts: [emptyEmergencyContact()],
     tag_id: '',
     markTagPaid: false,
     activateTag: false
@@ -86,6 +111,7 @@ export default function CustomerView() {
 
   const openRegisterModal = async () => {
     setModalError('');
+    setVerifiedTagObj(null);
     setForm({
       full_name: '',
       mobile_number: '',
@@ -96,9 +122,7 @@ export default function CustomerView() {
       vehicle_number: '',
       vehicle_type: 'Car',
       vehicle_model: '',
-      emergency_contact_name: '',
-      emergency_contact_number: '',
-      emergency_contact_relationship: 'Friend',
+      emergency_contacts: [emptyEmergencyContact()],
       tag_id: '',
       markTagPaid: false,
       activateTag: false
@@ -114,13 +138,67 @@ export default function CustomerView() {
     }
   };
 
+  const openLinkQrModal = async (cust) => {
+    setLinkModalCustomer(cust);
+    setLinkTagObj(null);
+    setLinkVehicleNumber('');
+    setLinkVehicleType('Car');
+    setLinkVehicleModel('');
+    setLinkMarkPaid(false);
+    setLinkActivate(false);
+    setLinkError('');
+    try {
+      const res = await adminApi.users.getCustomerFormOptions();
+      setAvailableTags(res.data?.tags || []);
+      setCanActivateTag(Boolean(res.data?.canActivateTag));
+    } catch {
+      setAvailableTags([]);
+    }
+  };
+
+  const handleLinkQrSubmit = async (e) => {
+    e.preventDefault();
+    if (!linkModalCustomer || !linkTagObj?._id) {
+      setLinkError('Please scan or select a QR sticker first');
+      return;
+    }
+    setLinkError('');
+    setLinkSubmitting(true);
+    try {
+      const res = await adminApi.users.linkQrToCustomer(linkModalCustomer._id, {
+        tag_id: linkTagObj._id,
+        vehicle_number: linkVehicleNumber,
+        vehicle_type: linkVehicleType,
+        vehicle_model: linkVehicleModel,
+        markTagPaid: linkMarkPaid,
+        activateTag: linkActivate
+      });
+      setSuccessMessage(res.message || 'QR tag linked successfully!');
+      setLinkModalCustomer(null);
+      await fetchCustomers();
+      setTimeout(() => setSuccessMessage(''), 4000);
+    } catch (err) {
+      setLinkError(err.message || 'Failed to link QR tag');
+    } finally {
+      setLinkSubmitting(false);
+    }
+  };
+
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setModalError('');
     setSubmitting(true);
     try {
+      const cleanedContacts = (form.emergency_contacts || [])
+        .filter((ec) => ec.full_name.trim() || ec.mobile_number.trim())
+        .slice(0, 3);
+      const primaryEc = cleanedContacts[0];
       const payload = {
         ...form,
+        emergency_contacts: cleanedContacts,
+        emergency_contact_name: primaryEc?.full_name || '',
+        emergency_contact_number: primaryEc?.mobile_number || '',
+        emergency_contact_relationship: primaryEc?.relationship || 'Friend',
         tag_id: form.tag_id || undefined
       };
       const res = await adminApi.users.createCustomer(payload);
@@ -176,6 +254,8 @@ export default function CustomerView() {
     setDetailsOpen(true);
     setDetailsLoading(true);
     setDetailsError('');
+    setDetailAddEcOpen(false);
+    setDetailEcForm({ full_name: '', mobile_number: '', relationship: 'Friend' });
     setCustomerDetails(null);
     try {
       const res = await adminApi.users.getCustomerDetails(cust._id);
@@ -187,7 +267,69 @@ export default function CustomerView() {
     }
   };
 
-  const selectedTag = availableTags.find((t) => t._id === form.tag_id);
+  const handleDetailAddEmergencyContact = async (e) => {
+    e.preventDefault();
+    const custId = customerDetails?.customer?._id;
+    if (!custId) return;
+    setDetailEcBusy(true);
+    setDetailsError('');
+    try {
+      const res = await adminApi.users.addCustomerEmergencyContact(custId, detailEcForm);
+      setCustomerDetails((prev) =>
+        prev
+          ? {
+              ...prev,
+              emergencyContacts: [...(prev.emergencyContacts || []), res.data]
+            }
+          : prev
+      );
+      setCustomers((prev) =>
+        prev.map((c) =>
+          c._id === custId ? { ...c, emergencyCount: (c.emergencyCount || 0) + 1 } : c
+        )
+      );
+      setDetailEcForm({ full_name: '', mobile_number: '', relationship: 'Friend' });
+      setDetailAddEcOpen(false);
+    } catch (err) {
+      setDetailsError(err.message || 'Failed to add emergency contact');
+    } finally {
+      setDetailEcBusy(false);
+    }
+  };
+
+  const handleDetailDeleteEmergencyContact = async (contactId) => {
+    const custId = customerDetails?.customer?._id;
+    if (!custId) return;
+    setDetailEcBusy(true);
+    setDetailsError('');
+    try {
+      await adminApi.users.deleteCustomerEmergencyContact(custId, contactId);
+      setCustomerDetails((prev) =>
+        prev
+          ? {
+              ...prev,
+              emergencyContacts: (prev.emergencyContacts || []).filter(
+                (ec) => ec._id !== contactId
+              )
+            }
+          : prev
+      );
+      setCustomers((prev) =>
+        prev.map((c) =>
+          c._id === custId
+            ? { ...c, emergencyCount: Math.max(0, (c.emergencyCount || 1) - 1) }
+            : c
+        )
+      );
+    } catch (err) {
+      setDetailsError(err.message || 'Failed to remove emergency contact');
+    } finally {
+      setDetailEcBusy(false);
+    }
+  };
+
+  const selectedTag =
+    verifiedTagObj || availableTags.find((t) => t._id === form.tag_id) || null;
 
   return (
     <div className="space-y-6">
@@ -252,10 +394,13 @@ export default function CustomerView() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#1e2436] text-[11px] font-bold font-grotesk text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                <th className="py-3 px-3">Customer Profile</th>
-                <th className="py-3 px-3">Vehicle Details</th>
+                <th className="py-3 px-3">Customer Name</th>
+                <th className="py-3 px-3">Mobile Number</th>
+                <th className="py-3 px-3">Vehicle No</th>
+                <th className="py-3 px-3">Model</th>
                 <th className="py-3 px-3">Sticker Tag ID</th>
                 <th className="py-3 px-3">Subscribed Plan</th>
+                <th className="py-3 px-3">Expiry</th>
                 <th className="py-3 px-3">Emergency Contacts</th>
                 <th className="py-3 px-3">Status</th>
                 <th className="py-3 px-3 text-right">Actions</th>
@@ -264,13 +409,13 @@ export default function CustomerView() {
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a2030]">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-slate-400">
+                  <td colSpan={10} className="py-6 text-center text-slate-400">
                     Loading customers...
                   </td>
                 </tr>
               ) : customers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-slate-400">
+                  <td colSpan={10} className="py-6 text-center text-slate-400">
                     No customers found.
                   </td>
                 </tr>
@@ -282,18 +427,20 @@ export default function CustomerView() {
                       key={cust._id}
                       className="hover:bg-slate-50/80 dark:hover:bg-[#161c2b]/50 transition group"
                     >
-                      <td className="py-3 px-3">
-                        <div className="font-bold font-grotesk text-slate-900 dark:text-white text-sm">
-                          {cust.name}
-                        </div>
-                        <div className="text-[11px] font-mono text-slate-500 mt-0.5">{cust.phone}</div>
+                      <td className="py-3 px-3 font-bold font-grotesk text-slate-900 dark:text-white text-sm">
+                        {cust.name}
                       </td>
 
-                      <td className="py-3 px-3">
-                        <div className="font-mono font-bold text-slate-900 dark:text-white">
-                          {cust.vehicleNo}
-                        </div>
-                        <div className="text-[10px] text-slate-400">{cust.vehicleModel}</div>
+                      <td className="py-3 px-3 font-mono text-slate-600 dark:text-slate-300">
+                        {cust.phone}
+                      </td>
+
+                      <td className="py-3 px-3 font-mono font-bold text-slate-900 dark:text-white">
+                        {cust.vehicleNo}
+                      </td>
+
+                      <td className="py-3 px-3 text-slate-500 dark:text-slate-400">
+                        {cust.vehicleModel}
                       </td>
 
                       <td className="py-3 px-3">
@@ -302,9 +449,12 @@ export default function CustomerView() {
                         </span>
                       </td>
 
-                      <td className="py-3 px-3">
-                        <div className="font-medium text-slate-800 dark:text-slate-200">{cust.plan}</div>
-                        <div className="text-[10px] text-slate-400">Exp: {cust.expiryDate}</div>
+                      <td className="py-3 px-3 font-medium text-slate-800 dark:text-slate-200">
+                        {cust.plan}
+                      </td>
+
+                      <td className="py-3 px-3 font-mono text-slate-500 dark:text-slate-400">
+                        {cust.expiryDate}
                       </td>
 
                       <td className="py-3 px-3">
@@ -351,6 +501,14 @@ export default function CustomerView() {
                           </button>
 
                           <button
+                            onClick={() => openLinkQrModal(cust)}
+                            title="Scan / Link QR Sticker"
+                            className="p-1.5 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-[#1c2234] rounded-lg transition"
+                          >
+                            <QrCode className="w-4 h-4" />
+                          </button>
+
+                          <button
                             onClick={() => openDetailsModal(cust)}
                             title="View Customer Details"
                             className="p-1.5 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-[#1c2234] rounded-lg transition"
@@ -393,6 +551,58 @@ export default function CustomerView() {
                   {modalError}
                 </div>
               )}
+
+              {/* Step 1: Scan or Select QR Sticker */}
+              <div className="space-y-2.5">
+                <QrScannerInput
+                  availableTags={availableTags}
+                  selectedTag={selectedTag}
+                  optionalLabel
+                  onSelectTag={(tag) => {
+                    setVerifiedTagObj(tag);
+                    setForm((prev) => ({
+                      ...prev,
+                      tag_id: tag?._id || '',
+                      markTagPaid: false,
+                      activateTag: false
+                    }));
+                  }}
+                />
+
+                {form.tag_id && (
+                  <div className="flex flex-wrap gap-4 px-1">
+                    {!selectedTag?.isPaid && (
+                      <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={form.markTagPaid}
+                          onChange={(e) => setForm({ ...form, markTagPaid: e.target.checked })}
+                          className="rounded border-slate-300 text-blue-600"
+                        />
+                        <span>Customer Paid for this QR (Mark PAID)</span>
+                      </label>
+                    )}
+                    {canActivateTag && (
+                      <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={form.activateTag}
+                          disabled={!selectedTag?.isPaid && !form.markTagPaid}
+                          onChange={(e) => setForm({ ...form, activateTag: e.target.checked })}
+                          className="rounded border-slate-300 text-emerald-600 disabled:opacity-40"
+                        />
+                        <span>Activate QR immediately (requires PAID status)</span>
+                      </label>
+                    )}
+                  </div>
+                )}
+
+                {form.tag_id && roleKey === 'seller' && (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium px-1">
+                    Note: Linked PAID QR stickers attached to a vehicle appear Active; unpaid QR stickers stay Deactive until verified and activated.
+                  </p>
+                )}
+              </div>
 
               {/* Customer Details */}
               <div className="space-y-3">
@@ -442,7 +652,7 @@ export default function CustomerView() {
                     <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 mb-1">
                       City & Blood Group
                     </label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <input
                         type="text"
                         value={form.city}
@@ -514,114 +724,102 @@ export default function CustomerView() {
                 </div>
               </div>
 
-              {/* Emergency Contact */}
+              {/* Emergency Contacts (Up to 3) */}
               <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-[#1e2436]">
-                <div className="text-[11px] font-bold font-grotesk uppercase tracking-wider text-slate-400">
-                  Emergency Contact (Optional)
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 mb-1">
-                      Contact Name
-                    </label>
-                    <input
-                      type="text"
-                      value={form.emergency_contact_name}
-                      onChange={(e) =>
-                        setForm({ ...form, emergency_contact_name: e.target.value })
-                      }
-                      placeholder="Family member name"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] text-slate-900 dark:text-white"
-                    />
+                <div className="flex items-center justify-between">
+                  <div className="text-[11px] font-bold font-grotesk uppercase tracking-wider text-slate-400">
+                    Emergency Contacts ({form.emergency_contacts.length}/3 Optional)
                   </div>
-                  <div>
-                    <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 mb-1">
-                      Emergency Phone
-                    </label>
-                    <input
-                      type="text"
-                      value={form.emergency_contact_number}
-                      onChange={(e) =>
-                        setForm({ ...form, emergency_contact_number: e.target.value })
+                  {form.emergency_contacts.length < 3 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          emergency_contacts: [
+                            ...prev.emergency_contacts,
+                            emptyEmergencyContact()
+                          ]
+                        }))
                       }
-                      placeholder="9876543211"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] text-slate-900 dark:text-white font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 mb-1">
-                      Relationship
-                    </label>
-                    <select
-                      value={form.emergency_contact_relationship}
-                      onChange={(e) =>
-                        setForm({ ...form, emergency_contact_relationship: e.target.value })
-                      }
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] text-slate-900 dark:text-white"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold font-grotesk text-blue-600 dark:text-blue-400 hover:underline"
                     >
-                      {EMERGENCY_RELATIONS.map((rel) => (
-                        <option key={rel} value={rel}>
-                          {rel}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* Attach QR Tag */}
-              <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-[#1e2436]">
-                <div className="text-[11px] font-bold font-grotesk uppercase tracking-wider text-slate-400">
-                  Link QR Sticker (Optional)
-                </div>
-                <div>
-                  <select
-                    value={form.tag_id}
-                    onChange={(e) => setForm({ ...form, tag_id: e.target.value })}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] text-slate-900 dark:text-white font-mono"
-                  >
-                    <option value="">-- Register customer without linking a QR tag now --</option>
-                    {availableTags.map((t) => (
-                      <option key={t._id} value={t._id}>
-                        {t.tagCode} ({t.isPaid ? 'PAID' : t.paymentStatus || 'UNPAID'}) - {t.status}
-                      </option>
-                    ))}
-                  </select>
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Contact</span>
+                    </button>
+                  )}
                 </div>
 
-                {form.tag_id && (
-                  <div className="flex flex-wrap gap-4 pt-1">
-                    {!selectedTag?.isPaid && (
-                      <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                <div className="space-y-2.5">
+                  {form.emergency_contacts.map((ec, idx) => (
+                    <div
+                      key={idx}
+                      className="p-2.5 rounded-xl border border-slate-200/80 dark:border-[#1e2436] bg-slate-50/50 dark:bg-[#141824] space-y-2"
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
+                        <span>
+                          Contact #{idx + 1} {idx === 0 ? '(Primary)' : ''}
+                        </span>
+                        {form.emergency_contacts.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                emergency_contacts: prev.emergency_contacts.filter(
+                                  (_, i) => i !== idx
+                                )
+                              }))
+                            }
+                            className="text-rose-500 hover:text-rose-600 inline-flex items-center gap-0.5"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Remove</span>
+                          </button>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <input
-                          type="checkbox"
-                          checked={form.markTagPaid}
-                          onChange={(e) => setForm({ ...form, markTagPaid: e.target.checked })}
-                          className="rounded border-slate-300 text-blue-600"
+                          type="text"
+                          value={ec.full_name}
+                          onChange={(e) => {
+                            const next = [...form.emergency_contacts];
+                            next[idx] = { ...next[idx], full_name: e.target.value };
+                            setForm({ ...form, emergency_contacts: next });
+                          }}
+                          placeholder="Contact name"
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] text-slate-900 dark:text-white"
                         />
-                        <span>Customer Paid for this QR (Mark PAID)</span>
-                      </label>
-                    )}
-                    {canActivateTag && (
-                      <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                         <input
-                          type="checkbox"
-                          checked={form.activateTag}
-                          disabled={!selectedTag?.isPaid && !form.markTagPaid}
-                          onChange={(e) => setForm({ ...form, activateTag: e.target.checked })}
-                          className="rounded border-slate-300 text-emerald-600 disabled:opacity-40"
+                          type="text"
+                          value={ec.mobile_number}
+                          onChange={(e) => {
+                            const next = [...form.emergency_contacts];
+                            next[idx] = { ...next[idx], mobile_number: e.target.value };
+                            setForm({ ...form, emergency_contacts: next });
+                          }}
+                          placeholder="9876543211"
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] text-slate-900 dark:text-white font-mono"
                         />
-                        <span>Activate QR immediately (requires PAID status)</span>
-                      </label>
-                    )}
-                  </div>
-                )}
-
-                {form.tag_id && roleKey === 'seller' && (
-                  <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                    Note: Linked PAID QR stickers attached to a vehicle appear Active; unpaid QR stickers stay Deactive until verified and activated.
-                  </p>
-                )}
+                        <select
+                          value={ec.relationship}
+                          onChange={(e) => {
+                            const next = [...form.emergency_contacts];
+                            next[idx] = { ...next[idx], relationship: e.target.value };
+                            setForm({ ...form, emergency_contacts: next });
+                          }}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] text-slate-900 dark:text-white"
+                        >
+                          {EMERGENCY_RELATIONS.map((rel) => (
+                            <option key={rel} value={rel}>
+                              {rel}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-2.5">
@@ -645,11 +843,142 @@ export default function CustomerView() {
         </div>
       )}
 
+      {/* Link / Scan QR Modal for Existing Customer */}
+      {linkModalCustomer && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="admin-card w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-[#1e2436] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold font-grotesk text-slate-900 dark:text-white">
+                  Scan / Link QR Sticker
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Customer: {linkModalCustomer.name} ({linkModalCustomer.phone})
+                </p>
+              </div>
+              <button
+                onClick={() => setLinkModalCustomer(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-[#161c2b]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleLinkQrSubmit} className="p-4 sm:p-5 space-y-4">
+              {linkError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+                  {linkError}
+                </div>
+              )}
+
+              <QrScannerInput
+                availableTags={availableTags}
+                selectedTag={linkTagObj}
+                onSelectTag={(tag) => {
+                  setLinkTagObj(tag);
+                  setLinkMarkPaid(false);
+                  setLinkActivate(false);
+                }}
+              />
+
+              {linkTagObj && (
+                <div className="flex flex-wrap gap-4 px-1">
+                  {!linkTagObj.isPaid && (
+                    <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={linkMarkPaid}
+                        onChange={(e) => setLinkMarkPaid(e.target.checked)}
+                        className="rounded border-slate-300 text-blue-600"
+                      />
+                      <span>Customer Paid for this QR (Mark PAID)</span>
+                    </label>
+                  )}
+                  {canActivateTag && (
+                    <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={linkActivate}
+                        disabled={!linkTagObj.isPaid && !linkMarkPaid}
+                        onChange={(e) => setLinkActivate(e.target.checked)}
+                        className="rounded border-slate-300 text-emerald-600 disabled:opacity-40"
+                      />
+                      <span>Activate QR immediately</span>
+                    </label>
+                  )}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <div>
+                  <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 mb-1">
+                    Vehicle No. (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={linkVehicleNumber}
+                    onChange={(e) => setLinkVehicleNumber(e.target.value.toUpperCase())}
+                    placeholder="MH12AB1234"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] text-slate-900 dark:text-white font-mono uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 mb-1">
+                    Type
+                  </label>
+                  <select
+                    value={linkVehicleType}
+                    onChange={(e) => setLinkVehicleType(e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] text-slate-900 dark:text-white"
+                  >
+                    <option value="Car">Car</option>
+                    <option value="Bike">Bike</option>
+                    <option value="Scooter">Scooter</option>
+                    <option value="SUV">SUV</option>
+                    <option value="Auto">Auto</option>
+                    <option value="Commercial">Commercial</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 mb-1">
+                    Model
+                  </label>
+                  <input
+                    type="text"
+                    value={linkVehicleModel}
+                    onChange={(e) => setLinkVehicleModel(e.target.value)}
+                    placeholder="Swift / Activa"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setLinkModalCustomer(null)}
+                  className="admin-btn-secondary text-xs py-2 px-4"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={linkSubmitting || !linkTagObj}
+                  className="admin-btn-primary text-xs py-2 px-5 font-bold font-grotesk disabled:opacity-60"
+                >
+                  {linkSubmitting ? 'Linking...' : 'Link & Save QR'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Eye Button: Customer Full Details Modal */}
       {detailsOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="admin-card w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-[#1e2436] flex items-center justify-between">
+            <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-[#1e2436] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider font-grotesk text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-900/40">
@@ -788,10 +1117,75 @@ export default function CustomerView() {
                     </div>
 
                     <div className="border border-slate-200 dark:border-[#1e2436] rounded-xl p-3.5 space-y-2.5">
-                      <div className="flex items-center gap-2 text-xs font-bold font-grotesk uppercase tracking-wider text-slate-500">
-                        <Phone className="w-4 h-4 text-emerald-600" />
-                        <span>Emergency Contacts ({customerDetails.emergencyContacts.length})</span>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-xs font-bold font-grotesk uppercase tracking-wider text-slate-500">
+                          <Phone className="w-4 h-4 text-emerald-600" />
+                          <span>Emergency Contacts ({customerDetails.emergencyContacts.length}/3)</span>
+                        </div>
+                        {customerDetails.emergencyContacts.length < 3 && (
+                          <button
+                            type="button"
+                            onClick={() => setDetailAddEcOpen((v) => !v)}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold font-grotesk text-blue-600 dark:text-blue-400 hover:underline"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>{detailAddEcOpen ? 'Close' : 'Add Contact'}</span>
+                          </button>
+                        )}
                       </div>
+
+                      {detailAddEcOpen && customerDetails.emergencyContacts.length < 3 && (
+                        <form
+                          onSubmit={handleDetailAddEmergencyContact}
+                          className="p-2.5 rounded-lg bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/50 space-y-2"
+                        >
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <input
+                              type="text"
+                              value={detailEcForm.full_name}
+                              onChange={(e) =>
+                                setDetailEcForm({ ...detailEcForm, full_name: e.target.value })
+                              }
+                              placeholder="Name *"
+                              className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926]"
+                              required
+                            />
+                            <input
+                              type="text"
+                              value={detailEcForm.mobile_number}
+                              onChange={(e) =>
+                                setDetailEcForm({ ...detailEcForm, mobile_number: e.target.value })
+                              }
+                              placeholder="Mobile *"
+                              className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] font-mono"
+                              required
+                            />
+                            <select
+                              value={detailEcForm.relationship}
+                              onChange={(e) =>
+                                setDetailEcForm({ ...detailEcForm, relationship: e.target.value })
+                              }
+                              className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926]"
+                            >
+                              {EMERGENCY_RELATIONS.map((rel) => (
+                                <option key={rel} value={rel}>
+                                  {rel}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="flex justify-end">
+                            <button
+                              type="submit"
+                              disabled={detailEcBusy}
+                              className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold font-grotesk disabled:opacity-50"
+                            >
+                              {detailEcBusy ? 'Saving...' : 'Save Contact'}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
                       {customerDetails.emergencyContacts.length === 0 ? (
                         <p className="text-xs text-slate-400">No emergency contacts added.</p>
                       ) : (
@@ -799,7 +1193,7 @@ export default function CustomerView() {
                           {customerDetails.emergencyContacts.map((ec) => (
                             <div
                               key={ec._id}
-                              className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#151926] border border-slate-200 dark:border-[#22293e] flex items-center justify-between text-xs"
+                              className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#151926] border border-slate-200 dark:border-[#22293e] flex items-center justify-between text-xs gap-2"
                             >
                               <div>
                                 <div className="font-bold text-slate-900 dark:text-white">
@@ -812,9 +1206,20 @@ export default function CustomerView() {
                                 </div>
                                 <div className="text-[10px] text-slate-400">{ec.relationship}</div>
                               </div>
-                              <span className="font-mono text-slate-700 dark:text-slate-300">
-                                {ec.phone}
-                              </span>
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-slate-700 dark:text-slate-300">
+                                  {ec.phone}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={detailEcBusy}
+                                  onClick={() => handleDetailDeleteEmergencyContact(ec._id)}
+                                  title="Remove contact"
+                                  className="p-1 text-slate-400 hover:text-rose-600 rounded"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                             </div>
                           ))}
                         </div>

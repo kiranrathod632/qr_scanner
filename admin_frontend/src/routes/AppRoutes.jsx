@@ -3,7 +3,13 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import AdminLayout from '../layouts/AdminLayout';
 import { useAuth } from '../context/AuthContext';
+import { useCustomerAuth } from '../context/CustomerAuthContext';
 import LoginView from '../pages/auth/LoginView';
+import PublicScanView from '../pages/scan/PublicScanView';
+import CustomerWebsiteView from '../pages/website/CustomerWebsiteView';
+import CustomerLoginView from '../pages/customerPortal/CustomerLoginView';
+import CustomerRegisterView from '../pages/customerPortal/CustomerRegisterView';
+import CustomerDashboardView from '../pages/customerPortal/CustomerDashboardView';
 
 // Dashboard
 import DashboardView from '../pages/dashboard/DashboardView';
@@ -60,7 +66,7 @@ function RequireAuth({ children }) {
     );
   }
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/admin/login" replace />;
   }
   return children;
 }
@@ -85,11 +91,74 @@ function RequirePermission({ permission, excludeRoles, children }) {
   return children;
 }
 
+function RequireCustomerAuth({ children }) {
+  const { customer, loading } = useCustomerAuth();
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0c0f17] text-xs font-grotesk font-bold text-slate-500">
+        Loading Customer Portal...
+      </div>
+    );
+  }
+  if (!customer) {
+    return <Navigate to="/customer/login" replace />;
+  }
+  return children;
+}
+
 export default function AppRoutes({ theme, onToggleTheme }) {
   const { user } = useAuth();
+  const { customer } = useCustomerAuth();
 
   return (
     <Routes>
+      {/* Public Customer Website Routes (Separate from Admin Console) */}
+      <Route
+        path="/"
+        element={<CustomerWebsiteView theme={theme} onToggleTheme={onToggleTheme} />}
+      />
+      <Route
+        path="/website"
+        element={<CustomerWebsiteView theme={theme} onToggleTheme={onToggleTheme} />}
+      />
+      <Route
+        path="/home"
+        element={<CustomerWebsiteView theme={theme} onToggleTheme={onToggleTheme} />}
+      />
+      <Route
+        path="/customer-website"
+        element={<CustomerWebsiteView theme={theme} onToggleTheme={onToggleTheme} />}
+      />
+
+      {/* Customer Portal Auth & Dashboard Routes */}
+      <Route
+        path="/customer/login"
+        element={<CustomerLoginView theme={theme} onToggleTheme={onToggleTheme} />}
+      />
+      <Route
+        path="/customer/register"
+        element={<CustomerRegisterView theme={theme} onToggleTheme={onToggleTheme} />}
+      />
+      <Route
+        path="/customer/dashboard"
+        element={
+          <RequireCustomerAuth>
+            <CustomerDashboardView theme={theme} onToggleTheme={onToggleTheme} />
+          </RequireCustomerAuth>
+        }
+      />
+
+      {/* Separate Admin / Partner Login Routes */}
+      <Route
+        path="/admin/login"
+        element={
+          user ? (
+            <Navigate to="/dashboard" replace />
+          ) : (
+            <LoginView theme={theme} onToggleTheme={onToggleTheme} />
+          )
+        }
+      />
       <Route
         path="/login"
         element={
@@ -101,6 +170,16 @@ export default function AppRoutes({ theme, onToggleTheme }) {
         }
       />
 
+      {/* Public QR Scan Route for any unknown person scanning a vehicle sticker */}
+      <Route
+        path="/scan"
+        element={<PublicScanView theme={theme} onToggleTheme={onToggleTheme} />}
+      />
+      <Route
+        path="/scan/:code"
+        element={<PublicScanView theme={theme} onToggleTheme={onToggleTheme} />}
+      />
+
       <Route
         element={
           <RequireAuth>
@@ -108,8 +187,8 @@ export default function AppRoutes({ theme, onToggleTheme }) {
           </RequireAuth>
         }
       >
-        {/* Default route redirects to /dashboard */}
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        {/* Admin Console entry redirects to /dashboard */}
+        <Route path="/admin" element={<Navigate to="/dashboard" replace />} />
 
         {/* 1. Dashboard Route */}
         <Route

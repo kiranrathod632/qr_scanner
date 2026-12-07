@@ -130,7 +130,7 @@ export default function NotificationTemplatesView() {
 
       {editingTpl && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="admin-card w-full max-w-lg overflow-hidden shadow-2xl">
+          <div className="admin-card w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-[#1e2436] flex items-center justify-between">
               <h3 className="text-lg font-bold font-grotesk text-slate-900 dark:text-white">
                 Edit Template ({editingTpl.id})
@@ -157,7 +157,7 @@ export default function NotificationTemplatesView() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                     Channel

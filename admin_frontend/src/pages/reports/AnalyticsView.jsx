@@ -49,7 +49,7 @@ export default function AnalyticsView() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="admin-card p-4.5">
           <span className="text-[10px] font-bold font-grotesk text-slate-400 uppercase tracking-wider">
             Average Owner Response Time

@@ -295,8 +295,11 @@ export default function SellerView() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#1e2436] text-[11px] font-bold font-grotesk text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                <th className="py-3 px-3">Shop Details</th>
-                <th className="py-3 px-3">Owner Contact</th>
+                <th className="py-3 px-3">ID</th>
+                <th className="py-3 px-3">Shop Name</th>
+                <th className="py-3 px-3">Distributor</th>
+                <th className="py-3 px-3">Owner Name</th>
+                <th className="py-3 px-3">Mobile Number</th>
                 <th className="py-3 px-3">Location</th>
                 <th className="py-3 px-3 text-center">QRs (Paid / Assigned)</th>
                 <th className="py-3 px-3 text-center">Activated</th>
@@ -308,31 +311,37 @@ export default function SellerView() {
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a2030]">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-6 text-center text-slate-400">
+                  <td colSpan={11} className="py-6 text-center text-slate-400">
                     Loading sellers...
                   </td>
                 </tr>
               ) : filteredSellers.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-6 text-center text-slate-400">
+                  <td colSpan={11} className="py-6 text-center text-slate-400">
                     No sellers registered.
                   </td>
                 </tr>
               ) : (
                 filteredSellers.map((seller) => (
                   <tr key={seller._id} className="hover:bg-slate-50/80 dark:hover:bg-[#161c2b]/50 transition group">
-                    <td className="py-3 px-3">
-                      <div className="font-bold font-grotesk text-slate-900 dark:text-white text-sm">
-                        {seller.shopName}
-                      </div>
-                      <div className="text-[10px] font-mono text-slate-400 mt-0.5">
-                        {seller.id} • Parent: {seller.distributor}
-                      </div>
+                    <td className="py-3 px-3 font-mono text-[11px] text-slate-500">
+                      {seller.id}
                     </td>
 
-                    <td className="py-3 px-3">
-                      <div className="font-bold text-slate-800 dark:text-slate-200">{seller.ownerName}</div>
-                      <div className="font-mono text-[11px] text-slate-500">{seller.phone}</div>
+                    <td className="py-3 px-3 font-bold font-grotesk text-slate-900 dark:text-white text-sm">
+                      {seller.shopName}
+                    </td>
+
+                    <td className="py-3 px-3 text-slate-500 dark:text-slate-400">
+                      {seller.distributor}
+                    </td>
+
+                    <td className="py-3 px-3 font-bold text-slate-800 dark:text-slate-200">
+                      {seller.ownerName}
+                    </td>
+
+                    <td className="py-3 px-3 font-mono text-slate-600 dark:text-slate-300">
+                      {seller.phone || '—'}
                     </td>
 
                     <td className="py-3 px-3">
@@ -397,7 +406,7 @@ export default function SellerView() {
       {/* Add / Edit Seller Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="admin-card w-full max-w-lg overflow-hidden shadow-2xl">
+          <div className="admin-card w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-[#1e2436] flex items-center justify-between">
               <h3 className="text-lg font-bold font-grotesk text-slate-900 dark:text-white">
                 {editingSeller ? 'Edit Seller Profile' : 'Register New Seller'}
@@ -458,13 +467,13 @@ export default function SellerView() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                    Login Email
+                    Login Email <span className="text-slate-400 font-normal normal-case">(Optional)</span>
                   </label>
                   <input
                     type="email"
                     value={formEmail}
                     onChange={(e) => setFormEmail(e.target.value)}
-                    placeholder="seller@ridetag.in"
+                    placeholder="seller@ridetag.in (optional)"
                     className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
                   />
                 </div>

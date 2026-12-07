@@ -276,7 +276,7 @@ export default function RolePermissionsView() {
       {/* Add / Edit Role Modal */}
       {roleModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="admin-card w-full max-w-md overflow-hidden shadow-2xl">
+          <div className="admin-card w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-[#1e2436] flex items-center justify-between">
               <h3 className="text-lg font-bold font-grotesk text-slate-900 dark:text-white">
                 {editingRole ? 'Edit Role' : 'Create New Role'}

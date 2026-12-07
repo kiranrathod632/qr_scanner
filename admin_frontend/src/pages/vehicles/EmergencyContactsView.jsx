@@ -71,10 +71,15 @@ export default function EmergencyContactsView() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#1e2436] text-[11px] font-bold font-grotesk text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                <th className="py-3 px-3">Vehicle & Tag ID</th>
+                <th className="py-3 px-3">Vehicle No</th>
+                <th className="py-3 px-3">Tag ID</th>
                 <th className="py-3 px-3">Registered Owner</th>
-                <th className="py-3 px-3">Primary Emergency Kin</th>
-                <th className="py-3 px-3">Secondary Emergency Kin</th>
+                <th className="py-3 px-3">Primary Kin</th>
+                <th className="py-3 px-3">Primary Phone</th>
+                <th className="py-3 px-3">Secondary Kin</th>
+                <th className="py-3 px-3">Secondary Phone</th>
+                <th className="py-3 px-3">3rd Kin</th>
+                <th className="py-3 px-3">3rd Phone</th>
                 <th className="py-3 px-3 text-center">Blood Group</th>
                 <th className="py-3 px-3">SOS Status</th>
               </tr>
@@ -82,48 +87,53 @@ export default function EmergencyContactsView() {
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a2030]">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-slate-400">
+                  <td colSpan={11} className="py-6 text-center text-slate-400">
                     Loading emergency contacts...
                   </td>
                 </tr>
               ) : contacts.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-slate-400">
+                  <td colSpan={11} className="py-6 text-center text-slate-400">
                     No emergency contacts found.
                   </td>
                 </tr>
               ) : (
                 contacts.map((c) => (
                   <tr key={c._id} className="hover:bg-slate-50/80 dark:hover:bg-[#161c2b]/50 transition group">
-                    <td className="py-3 px-3">
-                      <div className="font-mono font-bold text-slate-900 dark:text-white text-sm">
-                        {c.vehicleNo}
-                      </div>
-                      <div className="text-[10px] font-mono text-blue-600 dark:text-blue-400 mt-0.5">
-                        Tag: {c.tagId}
-                      </div>
+                    <td className="py-3 px-3 font-mono font-bold text-slate-900 dark:text-white text-sm">
+                      {c.vehicleNo}
+                    </td>
+
+                    <td className="py-3 px-3 font-mono font-bold text-blue-600 dark:text-blue-400">
+                      {c.tagId}
                     </td>
 
                     <td className="py-3 px-3 font-bold font-grotesk text-slate-800 dark:text-slate-200">
                       {c.ownerName}
                     </td>
 
-                    <td className="py-3 px-3">
-                      <div className="font-bold text-slate-800 dark:text-slate-200">
-                        {c.primaryContact.name}
-                      </div>
-                      <div className="font-mono text-[11px] text-slate-500">
-                        {c.primaryContact.phone}
-                      </div>
+                    <td className="py-3 px-3 font-bold text-slate-800 dark:text-slate-200">
+                      {c.primaryContact.name}
                     </td>
 
-                    <td className="py-3 px-3">
-                      <div className="font-bold text-slate-800 dark:text-slate-200">
-                        {c.secondaryContact.name}
-                      </div>
-                      <div className="font-mono text-[11px] text-slate-500">
-                        {c.secondaryContact.phone}
-                      </div>
+                    <td className="py-3 px-3 font-mono text-slate-500 dark:text-slate-400">
+                      {c.primaryContact.phone}
+                    </td>
+
+                    <td className="py-3 px-3 font-bold text-slate-800 dark:text-slate-200">
+                      {c.secondaryContact.name}
+                    </td>
+
+                    <td className="py-3 px-3 font-mono text-slate-500 dark:text-slate-400">
+                      {c.secondaryContact.phone}
+                    </td>
+
+                    <td className="py-3 px-3 font-bold text-slate-800 dark:text-slate-200">
+                      {c.tertiaryContact?.name || 'Not configured'}
+                    </td>
+
+                    <td className="py-3 px-3 font-mono text-slate-500 dark:text-slate-400">
+                      {c.tertiaryContact?.phone || '—'}
                     </td>
 
                     <td className="py-3 px-3 text-center font-mono font-bold text-rose-600 dark:text-rose-400">

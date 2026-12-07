@@ -5,7 +5,9 @@ import {
   CheckCircle2,
   X,
   Store,
-  UserCog
+  UserCog,
+  Package,
+  Share2
 } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -24,6 +26,11 @@ export default function QrAssignView() {
   const [nextAvailableSerial, setNextAvailableSerial] = useState(10001);
   const [availablePrefixes, setAvailablePrefixes] = useState([]);
   const [availableCount, setAvailableCount] = useState(0);
+  const [stockSummary, setStockSummary] = useState({
+    remainingCount: 0,
+    assignedCount: 0,
+    activeCount: 0
+  });
   const [modalError, setModalError] = useState('');
 
   const [formAssigneeType, setFormAssigneeType] = useState('seller');
@@ -44,6 +51,11 @@ export default function QrAssignView() {
       setNextAvailableSerial(data.nextAvailableSerial || 10001);
       setAvailablePrefixes(data.availablePrefixes || []);
       setAvailableCount(data.availableCount ?? 0);
+      setStockSummary({
+        remainingCount: data.summary?.remainingCount ?? data.availableCount ?? 0,
+        assignedCount: data.summary?.assignedCount ?? 0,
+        activeCount: data.summary?.activeCount ?? 0
+      });
     } catch (err) {
       setError(err.message || 'Failed to load allocations');
     } finally {
@@ -147,6 +159,66 @@ export default function QrAssignView() {
         </div>
       )}
 
+      {/* Stock Summary Counts */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="admin-card p-4 flex items-center justify-between">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 font-grotesk">
+              Stock Remaining
+            </div>
+            <div className="text-2xl font-black font-grotesk text-blue-600 dark:text-blue-400 mt-1">
+              {Number(stockSummary.remainingCount || 0).toLocaleString('en-IN')} QRs
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {roleKey === 'seller_admin'
+                ? 'In-hand stock available to assign'
+                : 'Available in Main Warehouse'}
+            </div>
+          </div>
+          <div className="w-11 h-11 rounded-2xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <Package className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="admin-card p-4 flex items-center justify-between">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 font-grotesk">
+              Assigned / Distributed
+            </div>
+            <div className="text-2xl font-black font-grotesk text-purple-600 dark:text-purple-400 mt-1">
+              {Number(stockSummary.assignedCount || 0).toLocaleString('en-IN')} QRs
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {roleKey === 'seller_admin'
+                ? 'Given to your retail sellers'
+                : 'Total QRs given to partners'}
+            </div>
+          </div>
+          <div className="w-11 h-11 rounded-2xl bg-purple-50 dark:bg-purple-950/50 border border-purple-200 dark:border-purple-900/50 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+            <Share2 className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="admin-card p-4 flex items-center justify-between">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 font-grotesk">
+              Active QRs
+            </div>
+            <div className="text-2xl font-black font-grotesk text-emerald-600 dark:text-emerald-400 mt-1">
+              {Number(stockSummary.activeCount || 0).toLocaleString('en-IN')} QRs
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {roleKey === 'seller_admin'
+                ? 'Activated across your network'
+                : 'Activated & live QR stickers'}
+            </div>
+          </div>
+          <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+        </div>
+      </div>
+
       <div className="admin-card p-4 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="relative w-full sm:w-72">
@@ -169,8 +241,10 @@ export default function QrAssignView() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#1e2436] text-[11px] font-bold font-grotesk text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                <th className="py-3 px-3">Allocation ID & Date</th>
+                <th className="py-3 px-3">Allocation ID</th>
+                <th className="py-3 px-3">Assigned Date</th>
                 <th className="py-3 px-3">Recipient Partner</th>
+                <th className="py-3 px-3">Manager & City</th>
                 <th className="py-3 px-3">Partner Type</th>
                 <th className="py-3 px-3">Allocated Tag Range</th>
                 <th className="py-3 px-3 text-center">Quantity</th>
@@ -180,31 +254,33 @@ export default function QrAssignView() {
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a2030]">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-slate-400">
+                  <td colSpan={8} className="py-6 text-center text-slate-400">
                     Loading allocations...
                   </td>
                 </tr>
               ) : filteredAllocations.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-slate-400">
+                  <td colSpan={8} className="py-6 text-center text-slate-400">
                     No stock allocations found.
                   </td>
                 </tr>
               ) : (
                 filteredAllocations.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50/80 dark:hover:bg-[#161c2b]/50 transition group">
-                    <td className="py-3 px-3">
-                      <div className="font-mono font-bold text-slate-900 dark:text-white">{item.id}</div>
-                      <div className="text-[10px] text-slate-400">{item.assignedDate}</div>
+                    <td className="py-3 px-3 font-mono font-bold text-slate-900 dark:text-white">
+                      {item.id}
                     </td>
 
-                    <td className="py-3 px-3">
-                      <div className="font-bold font-grotesk text-slate-900 dark:text-white text-sm">
-                        {item.assigneeName}
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        {item.manager} • {item.city}
-                      </div>
+                    <td className="py-3 px-3 font-mono text-slate-400">
+                      {item.assignedDate}
+                    </td>
+
+                    <td className="py-3 px-3 font-bold font-grotesk text-slate-900 dark:text-white text-sm">
+                      {item.assigneeName}
+                    </td>
+
+                    <td className="py-3 px-3 text-slate-500 dark:text-slate-400">
+                      {item.manager} • {item.city}
                     </td>
 
                     <td className="py-3 px-3">
@@ -244,7 +320,7 @@ export default function QrAssignView() {
       {/* Assign Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="admin-card w-full max-w-lg overflow-hidden shadow-2xl">
+          <div className="admin-card w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-[#1e2436] flex items-center justify-between">
               <h3 className="text-lg font-bold font-grotesk text-slate-900 dark:text-white">
                 Allocate Warehouse QR Stock
@@ -275,7 +351,7 @@ export default function QrAssignView() {
                 <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                   Select Recipient Type
                 </label>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => handleTypeSwitch('seller')}
@@ -327,7 +403,7 @@ export default function QrAssignView() {
                 </select>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                     Prefix

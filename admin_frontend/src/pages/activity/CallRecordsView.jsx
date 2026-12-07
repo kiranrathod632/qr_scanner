@@ -71,7 +71,9 @@ export default function CallRecordsView() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#1e2436] text-[11px] font-bold font-grotesk text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                <th className="py-3 px-3">Call ID & Vehicle</th>
+                <th className="py-3 px-3">Call ID</th>
+                <th className="py-3 px-3">Tag ID</th>
+                <th className="py-3 px-3">Vehicle No</th>
                 <th className="py-3 px-3">Virtual Bridge Dial-in</th>
                 <th className="py-3 px-3">Duration</th>
                 <th className="py-3 px-3">Timestamp</th>
@@ -82,24 +84,29 @@ export default function CallRecordsView() {
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a2030]">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-slate-400">
+                  <td colSpan={8} className="py-6 text-center text-slate-400">
                     Loading call records...
                   </td>
                 </tr>
               ) : calls.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-slate-400">
+                  <td colSpan={8} className="py-6 text-center text-slate-400">
                     No call records found.
                   </td>
                 </tr>
               ) : (
                 calls.map((c) => (
                   <tr key={c._id} className="hover:bg-slate-50/80 dark:hover:bg-[#161c2b]/50 transition group">
-                    <td className="py-3 px-3">
-                      <div className="font-mono font-bold text-slate-900 dark:text-white">{c.vehicleNo}</div>
-                      <div className="text-[10px] text-slate-400 font-mono">
-                        {c.id} • Tag: {c.tagId}
-                      </div>
+                    <td className="py-3 px-3 font-mono text-slate-500 dark:text-slate-400">
+                      {c.id}
+                    </td>
+
+                    <td className="py-3 px-3 font-mono font-bold text-blue-600 dark:text-blue-400">
+                      {c.tagId}
+                    </td>
+
+                    <td className="py-3 px-3 font-mono font-bold text-slate-900 dark:text-white">
+                      {c.vehicleNo}
                     </td>
 
                     <td className="py-3 px-3 font-mono text-slate-700 dark:text-slate-300">

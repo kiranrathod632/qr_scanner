@@ -10,15 +10,16 @@ export const setStoredToken = (token) => {
 };
 
 async function apiRequest(endpoint, options = {}) {
-  const token = getStoredToken();
+  const { skipAuth = false, ...fetchOptions } = options;
+  const token = skipAuth ? "" : getStoredToken();
   const headers = {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...(options.headers || {}),
+    ...(fetchOptions.headers || {}),
   };
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
+    ...fetchOptions,
     headers,
   });
 
@@ -218,10 +219,26 @@ export const adminApi = {
         method: "PATCH",
       }),
     getCustomerFormOptions: () => apiRequest("/admin/customers/form-options"),
+    verifyCustomerQr: (code) =>
+      apiRequest(`/admin/customers/verify-qr?code=${encodeURIComponent(code)}`),
     createCustomer: (body) =>
       apiRequest("/admin/customers", {
         method: "POST",
         body: JSON.stringify(body),
+      }),
+    linkQrToCustomer: (id, body) =>
+      apiRequest(`/admin/customers/${id}/link-qr`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    addCustomerEmergencyContact: (id, body) =>
+      apiRequest(`/admin/customers/${id}/emergency-contacts`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    deleteCustomerEmergencyContact: (id, contactId) =>
+      apiRequest(`/admin/customers/${id}/emergency-contacts/${contactId}`, {
+        method: "DELETE",
       }),
   },
   vehicles: {
@@ -341,6 +358,25 @@ export const adminApi = {
       apiRequest("/admin/settings/general", {
         method: "PUT",
         body: JSON.stringify(body),
+      }),
+  },
+  publicScan: {
+    getTagInfo: (code) =>
+      apiRequest(`/scan/${encodeURIComponent(code)}`, { skipAuth: true }),
+    notifyOwner: (code, body) =>
+      apiRequest(`/scan/${encodeURIComponent(code)}/notify`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        skipAuth: true,
+      }),
+  },
+  publicWebsite: {
+    getPlans: () => apiRequest("/public/plans", { skipAuth: true }),
+    registerCustomer: (body) =>
+      apiRequest("/public/customer-register", {
+        method: "POST",
+        body: JSON.stringify(body),
+        skipAuth: true,
       }),
   },
 };

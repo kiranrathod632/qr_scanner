@@ -17,7 +17,7 @@ export default function Navbar({ onToggleMobileMenu, mobileMenuOpen, theme, onTo
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0c0f17]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#1e2436] shadow-xs transition-colors">
       {/* 1440px Centered Container */}
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 flex items-center justify-between h-[64px] gap-3">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-6 flex items-center justify-between h-[64px] gap-2 sm:gap-3">
         {/* Left: Hamburger (Mobile) & Brand Logo */}
         <div className="flex items-center gap-3">
           <button
@@ -28,8 +28,8 @@ export default function Navbar({ onToggleMobileMenu, mobileMenuOpen, theme, onTo
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
-          {/* Brand Logo matching QR_Website style */}
-          <div className="flex items-center gap-2.5 select-none cursor-pointer">
+          {/* Brand Logo (hidden on mobile view) */}
+          <div className="hidden sm:flex items-center gap-2.5 select-none cursor-pointer">
             <div className="w-8 h-8 rounded-xl bg-blue-600 text-white font-grotesk font-black flex items-center justify-center text-sm shadow-sm shadow-blue-500/20">
               <QrCode className="w-4 h-4" />
             </div>

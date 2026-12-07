@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import AppRoutes from './routes/AppRoutes';
 import { AuthProvider } from './context/AuthContext';
+import { CustomerAuthProvider } from './context/CustomerAuthContext';
 
 export default function App() {
   // Theme state: 'light' | 'dark'
@@ -30,7 +31,9 @@ export default function App() {
 
   return (
     <AuthProvider>
-      <AppRoutes theme={theme} onToggleTheme={toggleTheme} />
+      <CustomerAuthProvider>
+        <AppRoutes theme={theme} onToggleTheme={toggleTheme} />
+      </CustomerAuthProvider>
     </AuthProvider>
   );
 }

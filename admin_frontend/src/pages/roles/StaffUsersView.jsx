@@ -145,7 +145,8 @@ export default function StaffUsersView() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#1e2436] text-[11px] font-bold font-grotesk text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                <th className="py-3 px-3">Staff Member</th>
+                <th className="py-3 px-3">Staff Name</th>
+                <th className="py-3 px-3">Email</th>
                 <th className="py-3 px-3">Assigned Role</th>
                 <th className="py-3 px-3">Phone</th>
                 <th className="py-3 px-3">2FA Security</th>
@@ -157,24 +158,25 @@ export default function StaffUsersView() {
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a2030]">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-slate-400">
+                  <td colSpan={8} className="py-6 text-center text-slate-400">
                     Loading staff users...
                   </td>
                 </tr>
               ) : filteredStaff.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-slate-400">
+                  <td colSpan={8} className="py-6 text-center text-slate-400">
                     No staff users found.
                   </td>
                 </tr>
               ) : (
                 filteredStaff.map((s) => (
                   <tr key={s._id} className="hover:bg-slate-50/80 dark:hover:bg-[#161c2b]/50 transition group">
-                    <td className="py-3 px-3">
-                      <div className="font-bold font-grotesk text-slate-900 dark:text-white text-sm">
-                        {s.name}
-                      </div>
-                      <div className="text-[10px] text-slate-400">{s.email}</div>
+                    <td className="py-3 px-3 font-bold font-grotesk text-slate-900 dark:text-white text-sm">
+                      {s.name}
+                    </td>
+
+                    <td className="py-3 px-3 text-slate-500 dark:text-slate-400">
+                      {s.email}
                     </td>
 
                     <td className="py-3 px-3">
@@ -225,7 +227,7 @@ export default function StaffUsersView() {
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="admin-card w-full max-w-lg overflow-hidden shadow-2xl">
+          <div className="admin-card w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-[#1e2436] flex items-center justify-between">
               <h3 className="text-lg font-bold font-grotesk text-slate-900 dark:text-white">
                 Invite Staff Member
@@ -253,7 +255,7 @@ export default function StaffUsersView() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                     Official Email
@@ -283,7 +285,7 @@ export default function StaffUsersView() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                     Select Permission Role

@@ -115,6 +115,7 @@ export default function CommissionsView() {
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#1e2436] text-[11px] font-bold font-grotesk text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                 <th className="py-3 px-3">Seller Partner</th>
+                <th className="py-3 px-3">UPI ID</th>
                 <th className="py-3 px-3 text-center">Tags Sold</th>
                 <th className="py-3 px-3 text-center">Commission Rate</th>
                 <th className="py-3 px-3">Total Earned</th>
@@ -126,24 +127,25 @@ export default function CommissionsView() {
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a2030]">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-slate-400">
+                  <td colSpan={8} className="py-6 text-center text-slate-400">
                     Loading commissions...
                   </td>
                 </tr>
               ) : filteredCommissions.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-slate-400">
+                  <td colSpan={8} className="py-6 text-center text-slate-400">
                     No commission records found.
                   </td>
                 </tr>
               ) : (
                 filteredCommissions.map((c) => (
                   <tr key={c._id} className="hover:bg-slate-50/80 dark:hover:bg-[#161c2b]/50 transition group">
-                    <td className="py-3 px-3">
-                      <div className="font-bold font-grotesk text-slate-900 dark:text-white text-sm">
-                        {c.sellerName}
-                      </div>
-                      <div className="text-[10px] text-slate-400 font-mono">UPI: {c.upiId}</div>
+                    <td className="py-3 px-3 font-bold font-grotesk text-slate-900 dark:text-white text-sm">
+                      {c.sellerName}
+                    </td>
+
+                    <td className="py-3 px-3 font-mono text-slate-500 dark:text-slate-400">
+                      {c.upiId}
                     </td>
 
                     <td className="py-3 px-3 text-center font-mono font-bold text-slate-900 dark:text-white">
@@ -196,7 +198,7 @@ export default function CommissionsView() {
 
       {payoutModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="admin-card w-full max-w-sm overflow-hidden shadow-2xl p-5 space-y-4">
+          <div className="admin-card w-full max-w-sm max-h-[90vh] overflow-y-auto shadow-2xl p-5 space-y-4">
             <h3 className="text-base font-bold font-grotesk text-slate-900 dark:text-white">
               Confirm Instant Payout
             </h3>

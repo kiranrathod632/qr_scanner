@@ -77,7 +77,7 @@ export default function LoginView({ theme, onToggleTheme }) {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-bold font-grotesk text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                Email or Mobile Number
+                Mobile Number or Email
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
@@ -85,7 +85,7 @@ export default function LoginView({ theme, onToggleTheme }) {
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="admin@ridetag.in"
+                  placeholder="9820112345 or admin@ridetag.in"
                   className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
                   required
                 />

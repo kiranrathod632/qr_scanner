@@ -96,7 +96,8 @@ export default function AllVehiclesView() {
                 <th className="py-3 px-3">Category</th>
                 <th className="py-3 px-3">Make & Model</th>
                 <th className="py-3 px-3">Linked Sticker ID</th>
-                <th className="py-3 px-3">Owner Contact</th>
+                <th className="py-3 px-3">Owner Name</th>
+                <th className="py-3 px-3">Owner Phone</th>
                 <th className="py-3 px-3">Registered On</th>
                 <th className="py-3 px-3">Status</th>
               </tr>
@@ -104,13 +105,13 @@ export default function AllVehiclesView() {
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a2030]">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-slate-400">
+                  <td colSpan={8} className="py-6 text-center text-slate-400">
                     Loading vehicles...
                   </td>
                 </tr>
               ) : vehicles.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-slate-400">
+                  <td colSpan={8} className="py-6 text-center text-slate-400">
                     No vehicles found.
                   </td>
                 </tr>
@@ -134,10 +135,8 @@ export default function AllVehiclesView() {
                       </span>
                     </td>
 
-                    <td className="py-3 px-3">
-                      <div className="font-bold text-slate-800 dark:text-slate-200">
-                        {veh.brand} {veh.model}
-                      </div>
+                    <td className="py-3 px-3 font-bold text-slate-800 dark:text-slate-200">
+                      {veh.brand} {veh.model}
                     </td>
 
                     <td className="py-3 px-3">
@@ -146,9 +145,12 @@ export default function AllVehiclesView() {
                       </span>
                     </td>
 
-                    <td className="py-3 px-3">
-                      <div className="font-bold text-slate-800 dark:text-slate-200">{veh.ownerName}</div>
-                      <div className="text-[10px] font-mono text-slate-400">{veh.ownerPhone}</div>
+                    <td className="py-3 px-3 font-bold text-slate-800 dark:text-slate-200">
+                      {veh.ownerName}
+                    </td>
+
+                    <td className="py-3 px-3 font-mono text-slate-500 dark:text-slate-400">
+                      {veh.ownerPhone}
                     </td>
 
                     <td className="py-3 px-3 text-slate-500 font-mono">{veh.registeredDate}</td>

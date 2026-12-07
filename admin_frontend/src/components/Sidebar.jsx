@@ -253,7 +253,7 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
             className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"
             onClick={onCloseMobile}
           />
-          <div className="fixed inset-y-0 left-0 w-[280px] bg-white dark:bg-[#121622] border-r border-slate-200 dark:border-[#1e2436] shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200">
+          <div className="fixed inset-y-0 left-0 w-[280px] max-w-[85vw] bg-white dark:bg-[#121622] border-r border-slate-200 dark:border-[#1e2436] shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200">
             <div className="h-[64px] px-4 flex items-center justify-between border-b border-slate-200 dark:border-[#1e2436]">
               <span className="font-grotesk font-extrabold text-base text-slate-900 dark:text-white">Admin Menu</span>
               <button
