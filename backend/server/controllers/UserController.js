@@ -1,21 +1,41 @@
 import User from "../models/User.js";
 import Role from "../models/Role.js";
 import { generateToken, resolveRoleKey } from "../middlewares/authMiddleware.js";
+import {
+  buildMobileQuery,
+  createUserSafely,
+  findUserByMobile,
+} from "../lib/roleScope.js";
 
 export const loginUser = async (req, res) => {
   try {
-    const { email, password, mobile_number } = req.body;
+    const { email, password, mobile_number, phone, identifier } = req.body;
+    const cleanEmail = String(email || "").trim();
+    const cleanMobile = String(mobile_number || phone || "").trim();
+    const rawIdentifier = String(identifier || "").trim();
 
-    if ((!email && !mobile_number) || !password) {
+    let query = null;
+    if (cleanEmail && cleanEmail.includes("@")) {
+      query = { email: cleanEmail.toLowerCase() };
+    } else if (cleanMobile) {
+      query = buildMobileQuery(cleanMobile);
+    } else if (rawIdentifier) {
+      query = rawIdentifier.includes("@")
+        ? { email: rawIdentifier.toLowerCase() }
+        : buildMobileQuery(rawIdentifier);
+    } else if (cleanEmail) {
+      query = buildMobileQuery(cleanEmail);
+    }
+
+    if (!query || !password) {
       return res.status(400).json({
         success: false,
-        message: "Email or mobile number, and password are required",
+        message: "Mobile number or email, and password are required",
       });
     }
 
-    // Find user by email or mobile number and include password
-    const query = email ? { email: email.toLowerCase().trim() } : { mobile_number: mobile_number.trim() };
-    const user = await User.findOne(query).select("+password").populate("role_id", "name");
+    // Find user by mobile number or email and include password
+    const user = await User.findOne(query).select("+password").populate("role_id", "name key");
 
     if (!user) {
       return res.status(401).json({
@@ -47,7 +67,7 @@ export const loginUser = async (req, res) => {
       data: {
         _id: user._id,
         full_name: user.full_name,
-        email: user.email,
+        email: user.email || "",
         mobile_number: user.mobile_number,
         profile_pic: user.profile_pic,
         role: user.role_id,
@@ -70,25 +90,73 @@ export const registerUser = async (req, res) => {
   try {
     const {
       full_name,
+      name,
       email,
       mobile_number,
+      phone,
       password,
       role_id,
+      role,
+      organizationName,
+      shopName,
+      distributorName,
+      city,
+      territory,
+      parentUserId,
       profile_pic,
       is_active,
     } = req.body;
 
-    // if (full_name) {
-    //   return res.status(400).json({
-    //     success: false,
-    //     message: "full_name is required",
-    //   });
-    // }
+    const resolvedFullName = String(full_name || name || "").trim();
+    const cleanPhone = String(mobile_number || phone || "").trim();
+    const cleanEmail = String(email || "").toLowerCase().trim();
 
-    if (!email) {
+    if (!resolvedFullName) {
       return res.status(400).json({
         success: false,
-        message: "Email is required",
+        message: "Full name is required",
+      });
+    }
+
+    let roleDoc = null;
+    if (role_id) {
+      roleDoc = await Role.findById(role_id);
+      if (!roleDoc) {
+        return res.status(400).json({
+          success: false,
+          message: "Specified role does not exist",
+        });
+      }
+    } else if (role) {
+      const cleanRole = String(role).trim();
+      roleDoc = await Role.findOne({
+        $or: [
+          { key: cleanRole.toLowerCase() },
+          { name: new RegExp(`^${cleanRole.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") },
+        ],
+      });
+      if (!roleDoc) {
+        return res.status(400).json({
+          success: false,
+          message: "Specified role does not exist",
+        });
+      }
+    }
+
+    const roleKey = roleDoc ? resolveRoleKey(roleDoc) : "";
+    const isSellerOrSellerAdmin = ["seller", "seller_admin"].includes(roleKey);
+
+    if (isSellerOrSellerAdmin) {
+      if (!cleanPhone) {
+        return res.status(400).json({
+          success: false,
+          message: "Mobile number is required",
+        });
+      }
+    } else if (!cleanEmail && !cleanPhone) {
+      return res.status(400).json({
+        success: false,
+        message: "Email or mobile number is required",
       });
     }
 
@@ -106,41 +174,43 @@ export const registerUser = async (req, res) => {
       });
     }
 
-    const normalizedEmail = email.toLowerCase().trim();
-
-    const existingUser = await User.findOne({ email: normalizedEmail });
-    if (existingUser) {
-      return res.status(409).json({
-        success: false,
-        message: "User with this email already exists",
-      });
-    }
-
-    if (role_id) {
-      const roleExists = await Role.findById(role_id);
-      if (!roleExists) {
-        return res.status(400).json({
+    if (cleanPhone) {
+      const existingPhoneUser = await findUserByMobile(cleanPhone);
+      if (existingPhoneUser) {
+        return res.status(409).json({
           success: false,
-          message: "Specified role does not exist",
+          message: "User with this mobile number already exists",
         });
       }
     }
 
-    const resolvedFullName = (full_name ).trim();
+    if (cleanEmail) {
+      const existingUser = await User.findOne({ email: cleanEmail });
+      if (existingUser) {
+        return res.status(409).json({
+          success: false,
+          message: "User with this email already exists",
+        });
+      }
+    }
 
-    const user = await User.create({
+    const user = await createUserSafely({
       full_name: resolvedFullName,
-      email: normalizedEmail,
-      mobile_number: mobile_number ? mobile_number.trim() : "",
+      ...(cleanEmail ? { email: cleanEmail } : {}),
+      mobile_number: cleanPhone,
+      organizationName: String(organizationName || shopName || distributorName || "").trim(),
+      city: String(city || territory || "").trim(),
+      territory: String(territory || "").trim(),
+      parentUserId: parentUserId || null,
       password,
-      role_id: role_id || null,
+      role_id: roleDoc ? roleDoc._id : null,
       profile_pic: profile_pic || "",
       is_active: is_active !== undefined ? is_active : true,
     });
 
     const populatedUser = await User.findById(user._id)
       .select("-password")
-      .populate("role_id", "name");
+      .populate("role_id", "name key");
 
     return res.status(201).json({
       success: true,

@@ -1,6 +1,6 @@
 import User from "../../models/User.js";
 import Role from "../../models/Role.js";
-import { createUserSafely } from "../../lib/roleScope.js";
+import { buildMobileQuery, createUserSafely } from "../../lib/roleScope.js";
 import {
   ALL_PERMISSIONS,
   generateToken,
@@ -97,7 +97,7 @@ export const registerSuperAdmin = async (req, res) => {
       data: {
         _id: user._id,
         full_name: user.full_name,
-        email: user.email,
+        email: user.email || "",
         mobile_number: user.mobile_number,
         profile_pic: user.profile_pic,
         organizationName: user.organizationName,
@@ -129,18 +129,30 @@ export const registerSuperAdmin = async (req, res) => {
  */
 export const adminLogin = async (req, res) => {
   try {
-    const { email, password, mobile_number } = req.body;
+    const { email, password, mobile_number, phone, identifier } = req.body;
+    const cleanEmail = String(email || "").trim();
+    const cleanMobile = String(mobile_number || phone || "").trim();
+    const rawIdentifier = String(identifier || "").trim();
 
-    if ((!email && !mobile_number) || !password) {
-      return res.status(400).json({
-        success: false,
-        message: "Email or mobile number, and password are required",
-      });
+    let query = null;
+    if (cleanEmail && cleanEmail.includes("@")) {
+      query = { email: cleanEmail.toLowerCase() };
+    } else if (cleanMobile) {
+      query = buildMobileQuery(cleanMobile);
+    } else if (rawIdentifier) {
+      query = rawIdentifier.includes("@")
+        ? { email: rawIdentifier.toLowerCase() }
+        : buildMobileQuery(rawIdentifier);
+    } else if (cleanEmail) {
+      query = buildMobileQuery(cleanEmail);
     }
 
-    const query = email
-      ? { email: email.toLowerCase().trim() }
-      : { mobile_number: mobile_number.trim() };
+    if (!query || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Mobile number or email, and password are required",
+      });
+    }
 
     const user = await User.findOne(query)
       .select("+password")
@@ -195,7 +207,7 @@ export const adminLogin = async (req, res) => {
       data: {
         _id: user._id,
         full_name: user.full_name,
-        email: user.email,
+        email: user.email || "",
         mobile_number: user.mobile_number,
         profile_pic: user.profile_pic,
         organizationName: user.organizationName || "",
@@ -228,7 +240,7 @@ export const getMe = async (req, res) => {
       data: {
         _id: user._id,
         full_name: user.full_name,
-        email: user.email,
+        email: user.email || "",
         mobile_number: user.mobile_number,
         profile_pic: user.profile_pic,
         organizationName: user.organizationName || "",

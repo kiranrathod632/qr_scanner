@@ -46,6 +46,10 @@ import {
   markSellerTagsPaid,
   activateSellerPaidTags,
   getCustomerFormOptions,
+  verifyCustomerQr,
+  linkQrToCustomer,
+  addCustomerEmergencyContact,
+  deleteCustomerEmergencyContact,
   createAdminCustomer,
   getAdminCustomers,
   toggleCustomerStatus,
@@ -145,8 +149,12 @@ router.put("/sellers/:id", authorizePermission("sellers"), updateSeller);
 router.delete("/sellers/:id", authorizePermission("sellers"), deleteSeller);
 
 router.get("/customers/form-options", authorizePermission("customers_vehicles", "users"), getCustomerFormOptions);
+router.get("/customers/verify-qr", authorizePermission("customers_vehicles", "users"), verifyCustomerQr);
 router.get("/customers", authorizePermission("customers_vehicles", "users"), getAdminCustomers);
 router.post("/customers", authorizePermission("customers_vehicles", "users"), createAdminCustomer);
+router.post("/customers/:id/link-qr", authorizePermission("customers_vehicles", "users"), linkQrToCustomer);
+router.post("/customers/:id/emergency-contacts", authorizePermission("customers_vehicles", "users"), addCustomerEmergencyContact);
+router.delete("/customers/:id/emergency-contacts/:contactId", authorizePermission("customers_vehicles", "users"), deleteCustomerEmergencyContact);
 router.get("/customers/:id/details", authorizePermission("customers_vehicles", "users"), getCustomerDetails);
 router.patch("/customers/:id/status", authorizePermission("customers_vehicles", "users"), toggleCustomerStatus);
 

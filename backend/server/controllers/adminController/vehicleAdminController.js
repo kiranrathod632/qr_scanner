@@ -115,6 +115,7 @@ export const getAdminEmergencyContacts = async (req, res) => {
         const custContacts = contactsByCustomer.get(String(cust._id)) || [];
         const primary = custContacts[0];
         const secondary = custContacts[1];
+        const tertiary = custContacts[2];
 
         return {
           _id: v._id,
@@ -136,6 +137,14 @@ export const getAdminEmergencyContacts = async (req, res) => {
                 relation: secondary.relationship || "Secondary",
               }
             : { name: "Not configured", phone: "—", relation: "—" },
+          tertiaryContact: tertiary
+            ? {
+                name: `${tertiary.full_name || tertiary.name} (${tertiary.relationship || "Emergency 3"})`,
+                phone: tertiary.mobile_number,
+                relation: tertiary.relationship || "Emergency 3",
+              }
+            : { name: "Not configured", phone: "—", relation: "—" },
+          contactsCount: custContacts.length,
           bloodGroup: cust.blood_group || "—",
           verified: Boolean(primary),
         };

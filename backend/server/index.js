@@ -8,7 +8,10 @@ import UserRoutes from "./routes/user.js";
 import CustomerRoutes from "./routes/customer.js";
 import VehicleRoutes from "./routes/vehicle.js";
 import EmergencyContactRoutes from "./routes/emergencyContact.js";
+import ScanRoutes from "./routes/scan.js";
+import PublicRoutes from "./routes/public.js";
 import AdminRoutes from "./routes/Admin/index.js";
+import CustomerPortalRoutes from "./routes/customerPortal.js";
 import { ensureDefaults } from "./seed/initDefaults.js";
 import { notFound, errorHandler } from "./middlewares/errorHandler.js";
 
@@ -28,8 +31,8 @@ app.use(
   })
 );
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: "12mb" }));
+app.use(express.urlencoded({ extended: true, limit: "12mb" }));
 
 // Health Check (Public)
 app.get("/api/health", (req, res) => {
@@ -45,7 +48,10 @@ app.use("/api/user", UserRoutes);
 app.use("/api/customer", CustomerRoutes);
 app.use("/api/vehicle", VehicleRoutes);
 app.use("/api/emergency-contact", EmergencyContactRoutes);
+app.use("/api/scan", ScanRoutes);
+app.use("/api/public", PublicRoutes);
 app.use("/api/admin", AdminRoutes);
+app.use("/api/customer-portal", CustomerPortalRoutes);
 
 // Error Handling
 app.use(notFound);

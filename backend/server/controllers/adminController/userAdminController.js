@@ -17,6 +17,7 @@ import {
   buildTagRangeQuery,
   canActivateQrRole,
   createUserSafely,
+  findUserByMobile,
   formatDateTime,
   formatDateYMD,
   getScopedAssetIds,
@@ -32,26 +33,32 @@ const findRoleByKey = async (key, defaultName) => {
   });
 };
 
+export const extractScannedTagIdentifier = (raw = "") => {
+  const input = String(raw || "").trim();
+  if (!input) return { tagCode: "", qrToken: "" };
+
+  const scanMatch = input.match(/\/scan\/([^/?#]+)/i);
+  const extracted = scanMatch ? decodeURIComponent(scanMatch[1]).trim() : input;
+
+  if (/^[a-f0-9]{16,}$/i.test(extracted)) {
+    return { tagCode: "", qrToken: extracted };
+  }
+  return { tagCode: extracted.toUpperCase(), qrToken: extracted };
+};
+
 /**
  * GET /api/admin/users
- * Unified directory of Seller Admins, Sellers, Staff, and Customers
+ * Unified directory of Seller Admins, Sellers, and Staff (excludes Customers)
  */
 export const getAllUsers = async (req, res) => {
   try {
     const { role = "all", search = "" } = req.query;
     const scopedUserIds = await getScopedUserIds(req);
-    const assetScope = await getScopedAssetIds(req);
 
     const userFilter = scopedUserIds === null ? {} : { _id: { $in: scopedUserIds } };
     const users = await User.find(userFilter)
       .select("-password")
       .populate("role_id", "name key")
-      .sort({ createdAt: -1 });
-
-    const customerFilter =
-      assetScope === null ? {} : { _id: { $in: assetScope.customerIds } };
-    const customers = await Customer.find(customerFilter)
-      .populate("vehicles")
       .sort({ createdAt: -1 });
 
     const unified = [];
@@ -74,7 +81,7 @@ export const getAllUsers = async (req, res) => {
         entityType: "user",
         id: `USR-${String(u._id).slice(-5).toUpperCase()}`,
         name: u.full_name,
-        email: u.email,
+        email: u.email || "—",
         phone: u.mobile_number || "—",
         role: roleKey,
         roleLabel: roleLabelMap[roleKey] || u.role_id?.name || "Staff",
@@ -83,28 +90,6 @@ export const getAllUsers = async (req, res) => {
         city: u.city || u.territory || "India",
         status: u.is_active ? "Active" : "Blocked",
         joinedDate: formatDateYMD(u.createdAt),
-      });
-    }
-
-    for (const c of customers) {
-      const v = c.vehicles?.[0];
-      const orgText = v
-        ? `${v.vehicle_model || v.vehicle_type || "Vehicle"} (${v.vehicle_number})`
-        : "Registered Owner";
-
-      unified.push({
-        _id: c._id,
-        entityType: "customer",
-        id: `CUST-${String(c._id).slice(-5).toUpperCase()}`,
-        name: c.full_name || c.name || "Customer",
-        email: c.email || "—",
-        phone: c.mobile_number || "—",
-        role: "customer",
-        roleLabel: "Customer",
-        org: orgText,
-        city: c.city ? `${c.city}${c.state ? `, ${c.state}` : ""}` : "India",
-        status: c.is_active ? "Active" : "Blocked",
-        joinedDate: formatDateYMD(c.createdAt),
       });
     }
 
@@ -249,7 +234,7 @@ export const getSellerAdmins = async (req, res) => {
           name: admin.full_name,
           distributorName: admin.organizationName || admin.full_name,
           phone: admin.mobile_number || "",
-          email: admin.email,
+          email: admin.email || "",
           territory: admin.territory || admin.city || "India",
           managedSellers: sellers.length,
           allocatedQuota: Math.max(admin.allocatedQuota || 0, assignedQrs),
@@ -280,8 +265,23 @@ export const getSellerAdmins = async (req, res) => {
  */
 export const createSellerAdmin = async (req, res) => {
   try {
-    const { name, distributorName, phone, email, territory, allocatedQuota, password } = req.body;
-    if (!name || !distributorName || !phone) {
+    const {
+      name,
+      full_name,
+      distributorName,
+      organizationName,
+      phone,
+      mobile_number,
+      email,
+      territory,
+      allocatedQuota,
+      password,
+    } = req.body;
+    const cleanName = String(name || full_name || "").trim();
+    const cleanDistributor = String(distributorName || organizationName || "").trim();
+    const cleanPhone = String(phone || mobile_number || "").trim();
+
+    if (!cleanName || !cleanDistributor || !cleanPhone) {
       return res.status(400).json({
         success: false,
         message: "Manager name, distributor name, and mobile number are required",
@@ -295,22 +295,28 @@ export const createSellerAdmin = async (req, res) => {
         message: "Please create the 'Seller Admin' role first in Roles & Permissions.",
       });
     }
-    const resolvedEmail = (
-      email || `${name.toLowerCase().replace(/[^a-z0-9]/g, "")}.${Date.now().toString().slice(-4)}@ridetag.in`
-    )
-      .toLowerCase()
-      .trim();
 
-    const existing = await User.findOne({ email: resolvedEmail });
-    if (existing) {
-      return res.status(409).json({ success: false, message: "Email already in use" });
+    const existingPhone = await findUserByMobile(cleanPhone);
+    if (existingPhone) {
+      return res.status(409).json({
+        success: false,
+        message: "Mobile number already in use",
+      });
+    }
+
+    const cleanEmail = String(email || "").toLowerCase().trim();
+    if (cleanEmail) {
+      const existing = await User.findOne({ email: cleanEmail });
+      if (existing) {
+        return res.status(409).json({ success: false, message: "Email already in use" });
+      }
     }
 
     const admin = await createUserSafely({
-      full_name: name.trim(),
-      organizationName: distributorName.trim(),
-      mobile_number: phone.trim(),
-      email: resolvedEmail,
+      full_name: cleanName,
+      organizationName: cleanDistributor,
+      mobile_number: cleanPhone,
+      ...(cleanEmail ? { email: cleanEmail } : {}),
       territory: (territory || "").trim(),
       city: (territory || "").trim(),
       allocatedQuota: Number(allocatedQuota || 1000),
@@ -328,7 +334,7 @@ export const createSellerAdmin = async (req, res) => {
         name: admin.full_name,
         distributorName: admin.organizationName,
         phone: admin.mobile_number,
-        email: admin.email,
+        email: admin.email || "",
         territory: admin.territory,
         managedSellers: 0,
         allocatedQuota: admin.allocatedQuota,
@@ -356,11 +362,34 @@ export const updateSellerAdmin = async (req, res) => {
       return res.status(404).json({ success: false, message: "Seller Admin not found" });
     }
 
-    const { name, distributorName, phone, email, territory, allocatedQuota, is_active } = req.body;
+    const { name, distributorName, phone, mobile_number, email, territory, allocatedQuota, is_active } = req.body;
+    const incomingPhone = phone !== undefined ? phone : mobile_number;
+    if (incomingPhone !== undefined) {
+      const cleanPhone = String(incomingPhone || "").trim();
+      if (!cleanPhone) {
+        return res.status(400).json({ success: false, message: "Mobile number is required" });
+      }
+      const existingPhone = await findUserByMobile(cleanPhone, { _id: { $ne: admin._id } });
+      if (existingPhone) {
+        return res.status(409).json({ success: false, message: "Mobile number already in use" });
+      }
+      admin.mobile_number = cleanPhone;
+    }
+
     if (name !== undefined) admin.full_name = name.trim();
     if (distributorName !== undefined) admin.organizationName = distributorName.trim();
-    if (phone !== undefined) admin.mobile_number = phone.trim();
-    if (email !== undefined && email.trim()) admin.email = email.toLowerCase().trim();
+    if (email !== undefined) {
+      const cleanEmail = String(email || "").toLowerCase().trim();
+      if (cleanEmail) {
+        const existingEmail = await User.findOne({ email: cleanEmail, _id: { $ne: admin._id } });
+        if (existingEmail) {
+          return res.status(409).json({ success: false, message: "Email already in use" });
+        }
+        admin.email = cleanEmail;
+      } else {
+        admin.email = undefined;
+      }
+    }
     if (territory !== undefined) {
       admin.territory = territory.trim();
       admin.city = territory.trim();
@@ -539,7 +568,7 @@ export const getSellerAdminDetails = async (req, res) => {
           name: admin.full_name,
           distributorName: admin.organizationName || admin.full_name,
           phone: admin.mobile_number || "—",
-          email: admin.email,
+          email: admin.email || "",
           territory: admin.territory || admin.city || "India",
           allocatedQuota: Math.max(admin.allocatedQuota || 0, totalQrsAllocated),
           status: admin.is_active ? "Active" : "Blocked",
@@ -987,7 +1016,7 @@ export const getSellers = async (req, res) => {
           shopName: sel.organizationName || sel.full_name,
           ownerName: sel.full_name,
           phone: sel.mobile_number || "",
-          email: sel.email,
+          email: sel.email || "",
           city: sel.city || "India",
           parentUserId: sel.parentUserId?._id || "",
           distributor:
@@ -1027,8 +1056,23 @@ export const getSellers = async (req, res) => {
  */
 export const createSeller = async (req, res) => {
   try {
-    const { shopName, ownerName, phone, email, city, parentUserId, password } = req.body;
-    if (!shopName || !ownerName || !phone) {
+    const {
+      shopName,
+      organizationName,
+      ownerName,
+      full_name,
+      phone,
+      mobile_number,
+      email,
+      city,
+      parentUserId,
+      password,
+    } = req.body;
+    const cleanShop = String(shopName || organizationName || "").trim();
+    const cleanOwner = String(ownerName || full_name || "").trim();
+    const cleanPhone = String(phone || mobile_number || "").trim();
+
+    if (!cleanShop || !cleanOwner || !cleanPhone) {
       return res.status(400).json({
         success: false,
         message: "Shop name, owner name, and phone number are required",
@@ -1042,25 +1086,28 @@ export const createSeller = async (req, res) => {
         message: "Please create the 'Seller' role first in Roles & Permissions.",
       });
     }
-    const resolvedEmail = (
-      email || `${ownerName.toLowerCase().replace(/[^a-z0-9]/g, "")}.${Date.now().toString().slice(-4)}@ridetag.in`
-    )
-      .toLowerCase()
-      .trim();
 
-    const exists = await User.findOne({ email: resolvedEmail });
-    if (exists) {
-      return res.status(409).json({ success: false, message: "Email already exists" });
+    const existingPhone = await findUserByMobile(cleanPhone);
+    if (existingPhone) {
+      return res.status(409).json({ success: false, message: "Mobile number already exists" });
+    }
+
+    const cleanEmail = String(email || "").toLowerCase().trim();
+    if (cleanEmail) {
+      const exists = await User.findOne({ email: cleanEmail });
+      if (exists) {
+        return res.status(409).json({ success: false, message: "Email already exists" });
+      }
     }
 
     const resolvedParent =
       req.roleKey === "seller_admin" ? req.user._id : parentUserId || null;
 
     const seller = await createUserSafely({
-      full_name: ownerName.trim(),
-      organizationName: shopName.trim(),
-      mobile_number: phone.trim(),
-      email: resolvedEmail,
+      full_name: cleanOwner,
+      organizationName: cleanShop,
+      mobile_number: cleanPhone,
+      ...(cleanEmail ? { email: cleanEmail } : {}),
       city: (city || "").trim(),
       parentUserId: resolvedParent,
       password: password && password.length >= 6 ? password : "Password@123",
@@ -1103,11 +1150,34 @@ export const updateSeller = async (req, res) => {
       });
     }
 
-    const { shopName, ownerName, phone, email, city, parentUserId, is_active } = req.body;
+    const { shopName, ownerName, phone, mobile_number, email, city, parentUserId, is_active } = req.body;
+    const incomingPhone = phone !== undefined ? phone : mobile_number;
+    if (incomingPhone !== undefined) {
+      const cleanPhone = String(incomingPhone || "").trim();
+      if (!cleanPhone) {
+        return res.status(400).json({ success: false, message: "Mobile number is required" });
+      }
+      const existingPhone = await findUserByMobile(cleanPhone, { _id: { $ne: seller._id } });
+      if (existingPhone) {
+        return res.status(409).json({ success: false, message: "Mobile number already exists" });
+      }
+      seller.mobile_number = cleanPhone;
+    }
+
     if (shopName !== undefined) seller.organizationName = shopName.trim();
     if (ownerName !== undefined) seller.full_name = ownerName.trim();
-    if (phone !== undefined) seller.mobile_number = phone.trim();
-    if (email !== undefined && email.trim()) seller.email = email.toLowerCase().trim();
+    if (email !== undefined) {
+      const cleanEmail = String(email || "").toLowerCase().trim();
+      if (cleanEmail) {
+        const existingEmail = await User.findOne({ email: cleanEmail, _id: { $ne: seller._id } });
+        if (existingEmail) {
+          return res.status(409).json({ success: false, message: "Email already exists" });
+        }
+        seller.email = cleanEmail;
+      } else {
+        seller.email = undefined;
+      }
+    }
     if (city !== undefined) seller.city = city.trim();
     if (parentUserId !== undefined && req.roleKey !== "seller_admin") {
       seller.parentUserId = parentUserId || null;
@@ -1231,7 +1301,7 @@ export const getSellerDetails = async (req, res) => {
           shopName: seller.organizationName || seller.full_name,
           ownerName: seller.full_name,
           phone: seller.mobile_number || "—",
-          email: seller.email,
+          email: seller.email || "",
           city: seller.city || "India",
           distributor:
             seller.parentUserId?.organizationName || seller.parentUserId?.full_name || "Direct / HQ",
@@ -1537,6 +1607,7 @@ export const createAdminCustomer = async (req, res) => {
       emergency_contact_name = "",
       emergency_contact_number = "",
       emergency_contact_relationship = "Friend",
+      emergency_contacts,
       tag_id = "",
       tagCode = "",
       markTagPaid = false,
@@ -1563,9 +1634,17 @@ export const createAdminCustomer = async (req, res) => {
 
     let linkedTag = null;
     if (tag_id || tagCode) {
-      linkedTag = tag_id
-        ? await QRTag.findById(tag_id)
-        : await QRTag.findOne({ tagCode: String(tagCode).trim().toUpperCase() });
+      if (tag_id) {
+        linkedTag = await QRTag.findById(tag_id);
+      } else {
+        const { tagCode: parsedCode, qrToken } = extractScannedTagIdentifier(tagCode);
+        linkedTag = await QRTag.findOne({
+          $or: [
+            ...(parsedCode ? [{ tagCode: parsedCode }] : []),
+            ...(qrToken ? [{ qrToken }] : []),
+          ],
+        });
+      }
 
       if (!linkedTag) {
         return res.status(404).json({
@@ -1598,6 +1677,42 @@ export const createAdminCustomer = async (req, res) => {
           message: `QR tag ${linkedTag.tagCode} is not assigned to your inventory`,
         });
       }
+    }
+
+    const allowedRelations = [
+      "Father",
+      "Mother",
+      "Husband",
+      "Wife",
+      "Son",
+      "Daughter",
+      "Brother",
+      "Sister",
+      "Friend",
+    ];
+
+    const rawContactsInput = Array.isArray(emergency_contacts)
+      ? emergency_contacts
+      : emergency_contact_number || emergency_contact_name
+      ? [
+          {
+            full_name: emergency_contact_name,
+            mobile_number: emergency_contact_number,
+            relationship: emergency_contact_relationship,
+            is_primary: true,
+          },
+        ]
+      : [];
+
+    const validContactsInput = rawContactsInput.filter(
+      (c) => String(c?.mobile_number || c?.phone || "").trim() || String(c?.full_name || c?.name || "").trim()
+    );
+
+    if (validContactsInput.length > 3) {
+      return res.status(400).json({
+        success: false,
+        message: "Maximum 3 emergency contacts allowed per customer",
+      });
     }
 
     const customerRole = await findRoleByKey("customer", "Customer");
@@ -1654,34 +1769,21 @@ export const createAdminCustomer = async (req, res) => {
       });
     }
 
-    const cleanEmergencyPhone = String(emergency_contact_number || "").trim();
-    const cleanEmergencyName = String(emergency_contact_name || "").trim();
     let emergencyCount = 0;
-    if (cleanEmergencyPhone || cleanEmergencyName) {
-      const allowedRelations = [
-        "Father",
-        "Mother",
-        "Husband",
-        "Wife",
-        "Son",
-        "Daughter",
-        "Brother",
-        "Sister",
-        "Friend",
-      ];
-      const normalizedRelation = allowedRelations.includes(emergency_contact_relationship)
-        ? emergency_contact_relationship
-        : "Friend";
-
-      await EmergencyContact.create({
-        customer_id: customer._id,
-        full_name: cleanEmergencyName || "Emergency Contact",
-        mobile_number: cleanEmergencyPhone || cleanPhone,
-        relationship: normalizedRelation,
-        is_primary: true,
-        is_active: true,
+    if (validContactsInput.length > 0) {
+      const contactsToCreate = validContactsInput.map((ec, idx) => {
+        const rel = String(ec.relationship || "Friend").trim();
+        return {
+          customer_id: customer._id,
+          full_name: String(ec.full_name || ec.name || "").trim() || "Emergency Contact",
+          mobile_number: String(ec.mobile_number || ec.phone || "").trim() || cleanPhone,
+          relationship: allowedRelations.includes(rel) ? rel : "Friend",
+          is_primary: ec.is_primary !== undefined ? Boolean(ec.is_primary) : idx === 0,
+          is_active: true,
+        };
       });
-      emergencyCount = 1;
+      await EmergencyContact.insertMany(contactsToCreate);
+      emergencyCount = contactsToCreate.length;
     }
 
     if (linkedTag) {
@@ -2036,6 +2138,382 @@ export const getCustomerDetails = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to load customer details",
+      error: error.message,
+    });
+  }
+};
+
+/**
+ * GET /api/admin/customers/verify-qr
+ * Verifies a scanned QR code or URL is valid, unblocked, unlinked, and within caller's inventory scope.
+ */
+export const verifyCustomerQr = async (req, res) => {
+  try {
+    const rawCode = req.query.code || req.params.code || "";
+    const { tagCode, qrToken } = extractScannedTagIdentifier(rawCode);
+
+    if (!tagCode && !qrToken) {
+      return res.status(400).json({
+        success: false,
+        message: "Please scan or enter a valid QR tag code",
+      });
+    }
+
+    const tag = await QRTag.findOne({
+      $or: [
+        ...(tagCode ? [{ tagCode }] : []),
+        ...(qrToken ? [{ qrToken }] : []),
+      ],
+    });
+
+    if (!tag) {
+      return res.status(404).json({
+        success: false,
+        message: `QR tag "${tagCode || qrToken}" not found`,
+      });
+    }
+
+    if (BLOCKED_TAG_STATUSES.includes(tag.status)) {
+      return res.status(400).json({
+        success: false,
+        message: `QR tag ${tag.tagCode} is blocked and cannot be assigned`,
+      });
+    }
+
+    if (tag.customer_id) {
+      return res.status(409).json({
+        success: false,
+        message: `QR tag ${tag.tagCode} is already registered to another customer`,
+      });
+    }
+
+    const scopedUserIds = await getScopedUserIds(req);
+    if (
+      scopedUserIds !== null &&
+      !scopedUserIds.some((id) => String(id) === String(tag.assignedTo))
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: `QR tag ${tag.tagCode} is not assigned to your inventory`,
+      });
+    }
+
+    const pay = resolveTagPayment(tag);
+    return res.status(200).json({
+      success: true,
+      message: `QR tag ${tag.tagCode} verified`,
+      data: {
+        _id: tag._id,
+        tagCode: tag.tagCode,
+        status: tag.status,
+        isPaid: pay.isPaid,
+        paymentStatus: pay.paymentStatus,
+        canActivateTag: canActivateQrRole(req.roleKey),
+      },
+    });
+  } catch (error) {
+    console.error("verifyCustomerQr error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to verify QR tag",
+      error: error.message,
+    });
+  }
+};
+
+/**
+ * POST /api/admin/customers/:id/link-qr
+ * Links and optionally marks paid / activates an available QR tag for an existing customer.
+ */
+export const linkQrToCustomer = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const assetScope = await getScopedAssetIds(req);
+    if (
+      assetScope !== null &&
+      !assetScope.customerIds.some((cid) => String(cid) === String(id))
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only link QR tags to customers within your inventory scope",
+      });
+    }
+
+    const customer = await Customer.findById(id);
+    if (!customer) {
+      return res.status(404).json({ success: false, message: "Customer not found" });
+    }
+
+    const {
+      tag_id = "",
+      tagCode = "",
+      vehicle_number = "",
+      vehicle_type = "Car",
+      vehicle_model = "",
+      markTagPaid = false,
+      activateTag = false,
+    } = req.body;
+
+    if (!tag_id && !tagCode) {
+      return res.status(400).json({
+        success: false,
+        message: "Please scan or select a QR tag",
+      });
+    }
+
+    const { tagCode: parsedCode, qrToken } = extractScannedTagIdentifier(tagCode);
+    const linkedTag = tag_id
+      ? await QRTag.findById(tag_id)
+      : await QRTag.findOne({
+          $or: [
+            ...(parsedCode ? [{ tagCode: parsedCode }] : []),
+            ...(qrToken ? [{ qrToken }] : []),
+          ],
+        });
+
+    if (!linkedTag) {
+      return res.status(404).json({ success: false, message: "Selected QR tag not found" });
+    }
+
+    if (linkedTag.customer_id) {
+      return res.status(409).json({
+        success: false,
+        message: `QR tag ${linkedTag.tagCode} is already registered to another customer`,
+      });
+    }
+
+    if (BLOCKED_TAG_STATUSES.includes(linkedTag.status)) {
+      return res.status(400).json({
+        success: false,
+        message: `QR tag ${linkedTag.tagCode} is blocked and cannot be assigned`,
+      });
+    }
+
+    const scopedUserIds = await getScopedUserIds(req);
+    if (
+      scopedUserIds !== null &&
+      !scopedUserIds.some((uid) => String(uid) === String(linkedTag.assignedTo))
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: `QR tag ${linkedTag.tagCode} is not assigned to your inventory`,
+      });
+    }
+
+    let vehicleDoc = null;
+    const cleanVehicleNumber = String(vehicle_number || "").toUpperCase().trim();
+    if (cleanVehicleNumber) {
+      vehicleDoc = await Vehicle.create({
+        customer_id: customer._id,
+        vehicle_number: cleanVehicleNumber,
+        vehicle_type: String(vehicle_type || "Car").trim(),
+        vehicle_model: String(vehicle_model || "").trim(),
+        is_active: true,
+      });
+    } else {
+      vehicleDoc = await Vehicle.findOne({ customer_id: customer._id }).sort({ createdAt: -1 });
+    }
+
+    const allowPayVerify = canActivateQrRole(req.roleKey);
+    const existingPay = resolveTagPayment(linkedTag);
+    const willBePaid = existingPay.isPaid || Boolean(markTagPaid);
+
+    linkedTag.customer_id = customer._id;
+    if (vehicleDoc) {
+      linkedTag.vehicle_id = vehicleDoc._id;
+      linkedTag.vehicleDetails = {
+        ...(linkedTag.vehicleDetails || {}),
+        vehicleNumber: vehicleDoc.vehicle_number,
+        makeModel: vehicleDoc.vehicle_model,
+        vehicleType: vehicleDoc.vehicle_type,
+      };
+    }
+    linkedTag.soldBy = req.user._id;
+    linkedTag.soldAt = new Date();
+    linkedTag.claimedAt = new Date();
+
+    if (willBePaid && !existingPay.isPaid) {
+      linkedTag.isPaid = true;
+      linkedTag.paymentStatus = "PAID";
+      linkedTag.paymentVerifiedBy = req.user._id;
+      linkedTag.purchaseInfo = {
+        ...(linkedTag.purchaseInfo || {}),
+        isPaid: true,
+        paymentStatus: "PAID",
+      };
+    }
+
+    if (allowPayVerify && willBePaid && Boolean(activateTag)) {
+      linkedTag.status = "activated";
+      linkedTag.activatedAt = new Date();
+      linkedTag.activatedBy = req.user._id;
+    } else if (!ACTIVE_TAG_STATUSES.includes(linkedTag.status)) {
+      linkedTag.status = "assigned";
+    }
+
+    await linkedTag.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `Linked QR ${linkedTag.tagCode} to ${customer.full_name || customer.name}`,
+      data: {
+        tagCode: linkedTag.tagCode,
+        isPaid: resolveTagPayment(linkedTag).isPaid,
+        isActivated: resolveTagActive(linkedTag),
+        vehicleNumber: vehicleDoc?.vehicle_number || "—",
+      },
+    });
+  } catch (error) {
+    console.error("linkQrToCustomer error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to link QR tag to customer",
+      error: error.message,
+    });
+  }
+};
+
+/**
+ * POST /api/admin/customers/:id/emergency-contacts
+ * Adds an emergency contact to an existing customer (maximum 3 per customer).
+ */
+export const addCustomerEmergencyContact = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const assetScope = await getScopedAssetIds(req);
+    if (
+      assetScope !== null &&
+      !assetScope.customerIds.some((cid) => String(cid) === String(id))
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only update customers within your inventory scope",
+      });
+    }
+
+    const customer = await Customer.findById(id);
+    if (!customer) {
+      return res.status(404).json({ success: false, message: "Customer not found" });
+    }
+
+    const existingCount = await EmergencyContact.countDocuments({ customer_id: customer._id });
+    if (existingCount >= 3) {
+      return res.status(400).json({
+        success: false,
+        message: "Maximum 3 emergency contacts allowed per customer",
+      });
+    }
+
+    const { full_name, name, mobile_number, phone, relationship = "Friend", is_primary } = req.body;
+    const cleanName = String(full_name || name || "").trim();
+    const cleanPhone = String(mobile_number || phone || "").trim();
+
+    if (!cleanName || !cleanPhone) {
+      return res.status(400).json({
+        success: false,
+        message: "Emergency contact name and mobile number are required",
+      });
+    }
+
+    const allowedRelations = [
+      "Father",
+      "Mother",
+      "Husband",
+      "Wife",
+      "Son",
+      "Daughter",
+      "Brother",
+      "Sister",
+      "Friend",
+    ];
+    const normalizedRelation = allowedRelations.includes(relationship) ? relationship : "Friend";
+    const makePrimary = is_primary !== undefined ? Boolean(is_primary) : existingCount === 0;
+
+    if (makePrimary) {
+      await EmergencyContact.updateMany(
+        { customer_id: customer._id },
+        { $set: { is_primary: false } }
+      );
+    }
+
+    const contact = await EmergencyContact.create({
+      customer_id: customer._id,
+      full_name: cleanName,
+      mobile_number: cleanPhone,
+      relationship: normalizedRelation,
+      is_primary: makePrimary,
+      is_active: true,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Emergency contact added successfully",
+      data: {
+        _id: contact._id,
+        name: contact.full_name,
+        phone: contact.mobile_number,
+        alternatePhone: contact.alternate_mobile_number || "",
+        relationship: contact.relationship,
+        isPrimary: Boolean(contact.is_primary),
+      },
+    });
+  } catch (error) {
+    console.error("addCustomerEmergencyContact error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to add emergency contact",
+      error: error.message,
+    });
+  }
+};
+
+/**
+ * DELETE /api/admin/customers/:id/emergency-contacts/:contactId
+ */
+export const deleteCustomerEmergencyContact = async (req, res) => {
+  try {
+    const { id, contactId } = req.params;
+    const assetScope = await getScopedAssetIds(req);
+    if (
+      assetScope !== null &&
+      !assetScope.customerIds.some((cid) => String(cid) === String(id))
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only update customers within your inventory scope",
+      });
+    }
+
+    const deleted = await EmergencyContact.findOneAndDelete({
+      _id: contactId,
+      customer_id: id,
+    });
+    if (!deleted) {
+      return res.status(404).json({
+        success: false,
+        message: "Emergency contact not found",
+      });
+    }
+
+    if (deleted.is_primary) {
+      const nextPrimary = await EmergencyContact.findOne({ customer_id: id }).sort({
+        createdAt: 1,
+      });
+      if (nextPrimary) {
+        nextPrimary.is_primary = true;
+        await nextPrimary.save();
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Emergency contact removed",
+    });
+  } catch (error) {
+    console.error("deleteCustomerEmergencyContact error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to remove emergency contact",
       error: error.message,
     });
   }

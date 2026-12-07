@@ -120,6 +120,14 @@ export const ensureDefaults = async () => {
         await Model.collection.dropIndex("phone_1");
         console.log(`Dropped stale phone_1 index from ${Model.collection.collectionName}`);
       }
+      if (Model === User) {
+        const emailIdx = indexes.find((idx) => idx.name === "email_1");
+        if (emailIdx && !emailIdx.sparse) {
+          await Model.collection.dropIndex("email_1");
+          await User.collection.createIndex({ email: 1 }, { unique: true, sparse: true });
+          console.log("Recreated sparse email_1 index on users");
+        }
+      }
     } catch {
       // Ignore if collection does not exist yet
     }

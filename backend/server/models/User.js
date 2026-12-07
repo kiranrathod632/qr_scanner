@@ -5,10 +5,15 @@ const userSchema = new mongoose.Schema(
   {
     email: {
       type: String,
-      required: [true, "Email is required"],
       unique: true,
+      sparse: true,
       trim: true,
       lowercase: true,
+      set: (v) => {
+        if (typeof v !== "string") return undefined;
+        const trimmed = v.trim().toLowerCase();
+        return trimmed || undefined;
+      },
     },
     full_name: {
       type: String,
@@ -80,6 +85,13 @@ const userSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+userSchema.pre("validate", function (next) {
+  if (!this.email && !this.mobile_number) {
+    this.invalidate("email", "Either email or mobile number is required");
+  }
+  next();
+});
 
 userSchema.pre("save", async function (next) {
   if (!this.isModified("password")) return next();

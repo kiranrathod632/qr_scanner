@@ -84,7 +84,52 @@ export const buildTagRangeQuery = ({ prefix, start, end, statusFilter }) => {
 };
 
 /**
- * Safely creates a User document, auto-healing an orphaned phone_1 index if encountered.
+ * Normalize a mobile number string into digits only.
+ */
+export const normalizeMobileDigits = (value = "") => {
+  return String(value || "").replace(/\D/g, "");
+};
+
+/**
+ * Build a MongoDB query that matches a mobile number across common formatting variations.
+ */
+export const buildMobileQuery = (mobile) => {
+  const trimmed = String(mobile || "").trim();
+  if (!trimmed) return null;
+
+  const digits = normalizeMobileDigits(trimmed);
+  const conditions = [{ mobile_number: trimmed }];
+
+  if (digits.length >= 10) {
+    const last10 = digits.slice(-10);
+    const spacedPattern = last10.split("").join("[\\s\\-]*");
+    conditions.push({
+      mobile_number: {
+        $regex: new RegExp(`^(?:\\+?91[\\s\\-]*|0)?${spacedPattern}$`),
+      },
+    });
+  } else if (digits.length > 0 && digits !== trimmed) {
+    conditions.push({ mobile_number: digits });
+  }
+
+  return conditions.length === 1 ? conditions[0] : { $or: conditions };
+};
+
+/**
+ * Find a User matching the given mobile number (formatting-agnostic).
+ */
+export const findUserByMobile = async (mobile, extraFilter = {}) => {
+  const mobileQuery = buildMobileQuery(mobile);
+  if (!mobileQuery) return null;
+  const query =
+    Object.keys(extraFilter).length > 0
+      ? { $and: [mobileQuery, extraFilter] }
+      : mobileQuery;
+  return await User.findOne(query);
+};
+
+/**
+ * Safely creates a User document, auto-healing an orphaned phone_1 or non-sparse email_1 index if encountered.
  */
 export const createUserSafely = async (payload) => {
   try {
@@ -92,6 +137,11 @@ export const createUserSafely = async (payload) => {
   } catch (err) {
     if (err?.code === 11000 && err?.keyPattern?.phone) {
       await User.collection.dropIndex("phone_1").catch(() => {});
+      return await User.create(payload);
+    }
+    if (err?.code === 11000 && err?.keyPattern?.email && !payload?.email) {
+      await User.collection.dropIndex("email_1").catch(() => {});
+      await User.collection.createIndex({ email: 1 }, { unique: true, sparse: true }).catch(() => {});
       return await User.create(payload);
     }
     throw err;

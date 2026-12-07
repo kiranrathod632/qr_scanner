@@ -1,14 +1,27 @@
 import EmergencyContact from "../models/EmergencyContact.js";
 import Customer from "../models/Customer.js";
 
+const ALLOWED_RELATIONS = [
+  "Father",
+  "Mother",
+  "Husband",
+  "Wife",
+  "Son",
+  "Daughter",
+  "Brother",
+  "Sister",
+  "Friend",
+];
+
 /**
- * Add a new Emergency Contact
+ * Add a new Emergency Contact (max 3 per customer)
  * POST /api/emergency-contact/add
  */
 export const createEmergencyContact = async (req, res) => {
   try {
     const {
       customer_id,
+      full_name,
       name,
       mobile_number,
       alternate_mobile_number,
@@ -17,6 +30,8 @@ export const createEmergencyContact = async (req, res) => {
       is_active,
     } = req.body;
 
+    const cleanName = String(full_name || name || "").trim();
+
     if (!customer_id) {
       return res.status(400).json({
         success: false,
@@ -24,7 +39,7 @@ export const createEmergencyContact = async (req, res) => {
       });
     }
 
-    if (!name) {
+    if (!cleanName) {
       return res.status(400).json({
         success: false,
         message: "Contact name is required",
@@ -46,6 +61,14 @@ export const createEmergencyContact = async (req, res) => {
       });
     }
 
+    const existingCount = await EmergencyContact.countDocuments({ customer_id });
+    if (existingCount >= 3) {
+      return res.status(400).json({
+        success: false,
+        message: "Maximum 3 emergency contacts allowed per customer",
+      });
+    }
+
     // If this contact is marked primary, demote other contacts for this customer
     if (is_primary) {
       await EmergencyContact.updateMany(
@@ -54,13 +77,17 @@ export const createEmergencyContact = async (req, res) => {
       );
     }
 
+    const normalizedRelation = ALLOWED_RELATIONS.includes(relationship)
+      ? relationship
+      : "Friend";
+
     const contact = await EmergencyContact.create({
       customer_id,
-      name: name.trim(),
+      full_name: cleanName,
       mobile_number: mobile_number.trim(),
       alternate_mobile_number: alternate_mobile_number ? alternate_mobile_number.trim() : "",
-      relationship: relationship ? relationship.trim() : "Family",
-      is_primary: is_primary !== undefined ? is_primary : false,
+      relationship: normalizedRelation,
+      is_primary: is_primary !== undefined ? is_primary : existingCount === 0,
       is_active: is_active !== undefined ? is_active : true,
     });
 

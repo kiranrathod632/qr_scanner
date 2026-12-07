@@ -424,6 +424,25 @@ export const getAllocations = async (req, res) => {
       .select("tagCode prefix serialNumber")
       .sort({ serialNumber: 1, tagCode: 1 });
 
+    const scopeTagFilter =
+      scopedUserIds === null ? {} : { assignedTo: { $in: scopedUserIds } };
+    const scopedTags = await QRTag.find(scopeTagFilter).select(
+      "status activatedAt vehicle_id vehicle vehicleDetails isPaid paymentStatus purchaseInfo soldBy assignedTo"
+    );
+
+    const activeCount = scopedTags.filter((t) => resolveTagActive(t)).length;
+    const assignedCount =
+      req.roleKey === "seller_admin"
+        ? scopedTags.filter(
+            (t) =>
+              t.assignedTo &&
+              String(t.assignedTo) !== String(req.user._id) &&
+              !BLOCKED_TAG_STATUSES.includes(t.status)
+          ).length
+        : scopedTags.filter(
+            (t) => Boolean(t.assignedTo) && !BLOCKED_TAG_STATUSES.includes(t.status)
+          ).length;
+
     const availableCount = availableTags.length;
     const prefixSet = new Set();
     let firstPrefix = "RT";
@@ -481,6 +500,11 @@ export const getAllocations = async (req, res) => {
         nextAvailableSerial: firstSerial,
         availablePrefixes: Array.from(prefixSet),
         availableCount,
+        summary: {
+          remainingCount: availableCount,
+          assignedCount,
+          activeCount,
+        },
       },
     });
   } catch (error) {
