@@ -1,5 +1,6 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+import { getApiBaseUrl } from "./apiConfig";
+
+const API_BASE_URL = getApiBaseUrl();
 
 export const CUSTOMER_TOKEN_KEY = "rt_customer_token";
 
