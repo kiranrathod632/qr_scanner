@@ -241,7 +241,7 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
       {/* Desktop Left Sidebar: w-[260px] */}
       <nav
         aria-label="Admin Sidebar Navigation"
-        className="hidden lg:flex lg:flex-col p-2.5 border-r border-slate-200 dark:border-[#1e2436] bg-transparent lg:sticky lg:top-[64px] lg:h-[calc(100vh-64px)] lg:overflow-y-auto w-[260px] shrink-0"
+        className="print:hidden hidden lg:flex lg:flex-col p-2.5 border-r border-slate-200 dark:border-[#1e2436] bg-transparent lg:sticky lg:top-[64px] lg:h-[calc(100vh-64px)] lg:overflow-y-auto w-[260px] shrink-0"
       >
         {navContent}
       </nav>

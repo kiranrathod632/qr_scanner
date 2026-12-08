@@ -15,7 +15,7 @@ export default function Navbar({ onToggleMobileMenu, mobileMenuOpen, theme, onTo
     .toUpperCase() || 'AD';
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0c0f17]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#1e2436] shadow-xs transition-colors">
+    <header className="print:hidden sticky top-0 z-40 bg-white/95 dark:bg-[#0c0f17]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#1e2436] shadow-xs transition-colors">
       {/* 1440px Centered Container */}
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 flex items-center justify-between h-[64px] gap-2 sm:gap-3">
         {/* Left: Hamburger (Mobile) & Brand Logo */}

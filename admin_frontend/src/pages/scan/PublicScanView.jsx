@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
 import {
   QrCode,
@@ -14,10 +14,19 @@ import {
   Moon,
   Car,
   ShieldCheck,
-  ArrowRight
+  ArrowRight,
+  Camera,
+  Upload,
+  X
 } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { customerApi } from '../../services/customerApi';
+import {
+  openCameraStream,
+  createVideoQrDetector,
+  decodeQrFromImageFile,
+  extractQrTagCode
+} from '../../utils/qrCameraScanner';
 
 const OPTION_ICONS = {
   no_parking: Ban,
@@ -51,6 +60,105 @@ export default function PublicScanView({ theme, onToggleTheme }) {
   const [submitting, setSubmitting] = useState(false);
   const [callResult, setCallResult] = useState(null);
   const [canClaimTag, setCanClaimTag] = useState(false);
+
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const rafRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  const stopCamera = useCallback(() => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  }, []);
+
+  useEffect(() => {
+    return () => stopCamera();
+  }, [stopCamera]);
+
+  useEffect(() => {
+    if (resolvedCode) {
+      stopCamera();
+    }
+  }, [resolvedCode, stopCamera]);
+
+  const startCamera = async () => {
+    setCameraError('');
+    try {
+      const stream = await openCameraStream();
+      streamRef.current = stream;
+      setCameraActive(true);
+
+      const detect = createVideoQrDetector();
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
+      }, 50);
+
+      let busy = false;
+      let lastCheck = 0;
+      const scanFrame = async (ts) => {
+        if (!streamRef.current) return;
+        const video = videoRef.current;
+        if (!busy && video && video.readyState >= 2 && ts - lastCheck >= 120) {
+          busy = true;
+          lastCheck = ts;
+          try {
+            const rawVal = await detect(video);
+            if (rawVal) {
+              const code = extractQrTagCode(rawVal);
+              if (code) {
+                stopCamera();
+                setManualCode(code);
+                navigate(`/scan/${encodeURIComponent(code)}`);
+                return;
+              }
+            }
+          } catch {
+            // Continue scanning next frame
+          } finally {
+            busy = false;
+          }
+        }
+        rafRef.current = requestAnimationFrame(scanFrame);
+      };
+
+      rafRef.current = requestAnimationFrame(scanFrame);
+    } catch (err) {
+      stopCamera();
+      setCameraError(err.message || 'Could not access camera. Please allow camera permission or enter code manually.');
+    }
+  };
+
+  const handleImageScan = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setCameraError('');
+    try {
+      const rawVal = await decodeQrFromImageFile(file);
+      const code = extractQrTagCode(rawVal || '');
+      if (!code) {
+        setCameraError('No RideTag QR code found in the selected image. Try a clearer photo.');
+        return;
+      }
+      stopCamera();
+      setManualCode(code);
+      navigate(`/scan/${encodeURIComponent(code)}`);
+    } catch (err) {
+      setCameraError(err.message || 'Could not scan QR from image.');
+    }
+  };
 
   const loadTagInfo = useCallback(async (tagCode) => {
     if (!tagCode) return;
@@ -89,7 +197,7 @@ export default function PublicScanView({ theme, onToggleTheme }) {
 
   const handleLookupSubmit = (e) => {
     e.preventDefault();
-    const clean = manualCode.trim();
+    const clean = extractQrTagCode(manualCode);
     if (!clean) return;
     navigate(`/scan/${encodeURIComponent(clean)}`);
   };
@@ -156,9 +264,69 @@ export default function PublicScanView({ theme, onToggleTheme }) {
                 Scan or Enter Vehicle QR Tag
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Enter the RideTag sticker code (e.g. RT-10001) to notify or call the vehicle owner.
+                Scan the RideTag QR sticker using your camera, upload a QR photo, or enter the tag code (e.g. RT-10001).
               </p>
             </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={cameraActive ? stopCamera : startCamera}
+                className="admin-btn-primary py-2.5 text-xs font-bold font-grotesk flex items-center justify-center gap-2"
+              >
+                {cameraActive ? <X className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
+                <span>{cameraActive ? 'Stop Camera' : 'Scan with Camera'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="admin-btn-secondary py-2.5 text-xs font-bold font-grotesk flex items-center justify-center gap-2"
+              >
+                <Upload className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <span>Upload QR Image</span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleImageScan}
+                className="hidden"
+              />
+            </div>
+
+            {cameraActive && (
+              <div className="relative rounded-2xl overflow-hidden border-2 border-blue-500 bg-black">
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="w-full max-h-72 object-cover"
+                />
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div className="w-44 h-44 border-2 border-amber-400/90 rounded-2xl shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+                </div>
+                <div className="absolute bottom-2.5 left-2.5 right-2.5 text-center text-[11px] font-semibold text-white bg-black/70 rounded-lg py-1.5 px-2">
+                  Point your camera at the RideTag QR sticker
+                </div>
+              </div>
+            )}
+
+            {cameraError && (
+              <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-medium">
+                {cameraError}
+              </div>
+            )}
+
+            <div className="relative flex items-center py-1">
+              <div className="flex-grow border-t border-slate-200 dark:border-[#1e2436]" />
+              <span className="shrink mx-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Or Enter Tag Code
+              </span>
+              <div className="flex-grow border-t border-slate-200 dark:border-[#1e2436]" />
+            </div>
+
             <form onSubmit={handleLookupSubmit} className="flex gap-2">
               <input
                 type="text"

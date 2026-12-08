@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { customerApi } from "../../services/customerApi";
 import { useCustomerAuth } from "../../context/CustomerAuthContext";
+import { openCameraStream, createVideoQrDetector } from "../../utils/qrCameraScanner";
 
 const EMERGENCY_RELATIONS = [
   "Father",
@@ -415,25 +416,13 @@ export default function CustomerDashboardView({ theme, onToggleTheme }) {
   const startModalCamera = async () => {
     setModalQrError("");
     setModalCameraNote("");
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setModalCameraNote("Camera is unavailable on this browser. Enter QR code manually.");
-      return;
-    }
-    if (!("BarcodeDetector" in window)) {
-      setModalCameraNote(
-        "Live camera QR decoding is not supported on this browser. Type/paste QR code manually."
-      );
-      return;
-    }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-      });
+      const stream = await openCameraStream();
       modalStreamRef.current = stream;
       setModalCameraActive(true);
 
-      const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+      const detect = createVideoQrDetector();
       setTimeout(() => {
         if (modalVideoRef.current) {
           modalVideoRef.current.srcObject = stream;
@@ -441,14 +430,18 @@ export default function CustomerDashboardView({ theme, onToggleTheme }) {
         }
       }, 50);
 
-      const scanFrame = async () => {
+      let busy = false;
+      let lastCheck = 0;
+      const scanFrame = async (ts) => {
         if (!modalStreamRef.current) return;
         const video = modalVideoRef.current;
-        if (video && video.readyState >= 2) {
+        if (!busy && video && video.readyState >= 2 && ts - lastCheck >= 120) {
+          busy = true;
+          lastCheck = ts;
           try {
-            const barcodes = await detector.detect(video);
-            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
-              const extracted = extractScanCodeFromInput(barcodes[0].rawValue);
+            const rawVal = await detect(video);
+            if (rawVal) {
+              const extracted = extractScanCodeFromInput(rawVal);
               if (extracted) {
                 setVehicleForm((prev) => ({ ...prev, tagCode: extracted }));
                 await verifyVehicleModalQr(extracted);
@@ -457,6 +450,8 @@ export default function CustomerDashboardView({ theme, onToggleTheme }) {
             }
           } catch {
             // Continue scanning
+          } finally {
+            busy = false;
           }
         }
         modalRafRef.current = requestAnimationFrame(scanFrame);
@@ -778,25 +773,13 @@ export default function CustomerDashboardView({ theme, onToggleTheme }) {
   // QR Scanner & Alert handlers
   const startScannerCamera = async () => {
     setCameraNote("");
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraNote("Camera is unavailable on this browser. Enter QR tag code manually below.");
-      return;
-    }
-    if (!("BarcodeDetector" in window)) {
-      setCameraNote(
-        "Live camera QR decoding is not supported in this browser. Enter the QR tag code (e.g. RT-10001) below."
-      );
-      return;
-    }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-      });
+      const stream = await openCameraStream();
       streamRef.current = stream;
       setCameraActive(true);
 
-      const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+      const detect = createVideoQrDetector();
       setTimeout(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
@@ -804,14 +787,18 @@ export default function CustomerDashboardView({ theme, onToggleTheme }) {
         }
       }, 50);
 
-      const scanFrame = async () => {
+      let busy = false;
+      let lastCheck = 0;
+      const scanFrame = async (ts) => {
         if (!streamRef.current) return;
         const video = videoRef.current;
-        if (video && video.readyState >= 2) {
+        if (!busy && video && video.readyState >= 2 && ts - lastCheck >= 120) {
+          busy = true;
+          lastCheck = ts;
           try {
-            const barcodes = await detector.detect(video);
-            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
-              const extracted = extractScanCodeFromInput(barcodes[0].rawValue);
+            const rawVal = await detect(video);
+            if (rawVal) {
+              const extracted = extractScanCodeFromInput(rawVal);
               if (extracted) {
                 stopCamera();
                 navigate(`/scan/${encodeURIComponent(extracted)}`);
@@ -820,6 +807,8 @@ export default function CustomerDashboardView({ theme, onToggleTheme }) {
             }
           } catch {
             // Continue scanning
+          } finally {
+            busy = false;
           }
         }
         rafRef.current = requestAnimationFrame(scanFrame);

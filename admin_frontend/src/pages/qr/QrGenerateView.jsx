@@ -16,6 +16,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { adminApi } from '../../services/api';
+import EmergencyStickerCard from '../../components/EmergencyStickerCard';
 
 export default function QrGenerateView() {
   const navigate = useNavigate();
@@ -31,7 +32,7 @@ export default function QrGenerateView() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [lastCreatedBatch, setLastCreatedBatch] = useState(null);
 
-  const [previewStickerType, setPreviewStickerType] = useState('windshield');
+  const [previewStickerType, setPreviewStickerType] = useState('emergency');
   const [qrDataUrl, setQrDataUrl] = useState('');
 
   const [selectedBatch, setSelectedBatch] = useState(null);
@@ -175,7 +176,7 @@ export default function QrGenerateView() {
 
       {/* Main Generator & Live Sticker Preview */}
       <div id="generator-form" className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7 admin-card p-5 sm:p-6 space-y-5">
+        <div className="lg:col-span-5 admin-card p-5 sm:p-6 space-y-5">
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1e2436] pb-3.5">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
@@ -330,7 +331,7 @@ export default function QrGenerateView() {
         </div>
 
         {/* Live Sticker Mockup */}
-        <div className="lg:col-span-5 space-y-4">
+        <div className="lg:col-span-7 space-y-4">
           <div className="admin-card p-5">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1e2436] pb-3 mb-4">
               <div>
@@ -343,6 +344,17 @@ export default function QrGenerateView() {
               </div>
 
               <div className="flex rounded-lg p-0.5 bg-slate-100 dark:bg-[#161c2b] border border-slate-200 dark:border-[#22293e] text-xs font-bold font-grotesk">
+                <button
+                  type="button"
+                  onClick={() => setPreviewStickerType('emergency')}
+                  className={`px-2.5 py-1 rounded-md transition ${
+                    previewStickerType === 'emergency'
+                      ? 'bg-white dark:bg-[#20273c] text-blue-600 dark:text-blue-400 shadow-2xs'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  Emergency
+                </button>
                 <button
                   type="button"
                   onClick={() => setPreviewStickerType('windshield')}
@@ -368,8 +380,16 @@ export default function QrGenerateView() {
               </div>
             </div>
 
-            <div className="bg-gradient-to-b from-slate-100 to-slate-200 dark:from-[#090c13] dark:to-[#121622] p-2 rounded-2xl flex items-center justify-center border border-slate-200/80 dark:border-[#1e2436]">
-              {previewStickerType === 'windshield' ? (
+            <div className="bg-gradient-to-b from-slate-100 to-slate-200 dark:from-[#090c13] dark:to-[#121622] p-3 sm:p-5 rounded-2xl flex items-center justify-center border border-slate-200/80 dark:border-[#1e2436]">
+              {previewStickerType === 'emergency' ? (
+                <div className="w-full max-w-[600px]">
+                  <EmergencyStickerCard
+                    tagCode={previewTagId}
+                    qrSrc={qrDataUrl}
+                    size="lg"
+                  />
+                </div>
+              ) : previewStickerType === 'windshield' ? (
                 <div className="w-full max-w-[310px] bg-white text-slate-900 rounded-2xl p-4 shadow-xl border-4 border-blue-600 flex flex-col items-center text-center relative overflow-hidden">
                   <div className="w-full flex items-center justify-center border-b border-slate-200 pb-2 mb-3">
                     <div className="flex items-center gap-1.5 text-center">

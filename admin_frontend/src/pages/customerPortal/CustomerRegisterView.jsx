@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useCustomerAuth } from "../../context/CustomerAuthContext";
 import { customerApi } from "../../services/customerApi";
+import { openCameraStream, createVideoQrDetector } from "../../utils/qrCameraScanner";
 
 const EMERGENCY_RELATIONS = [
   "Father",
@@ -185,25 +186,13 @@ export default function CustomerRegisterView({ theme, onToggleTheme }) {
   const startCamera = async () => {
     setQrError("");
     setCameraNote("");
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraNote("Camera is unavailable on this browser. Enter QR code manually.");
-      return;
-    }
-    if (!("BarcodeDetector" in window)) {
-      setCameraNote(
-        "Live camera QR decoding is not supported on this browser. Type/paste the QR code instead."
-      );
-      return;
-    }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-      });
+      const stream = await openCameraStream();
       streamRef.current = stream;
       setCameraActive(true);
 
-      const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+      const detect = createVideoQrDetector();
       setTimeout(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
@@ -211,20 +200,25 @@ export default function CustomerRegisterView({ theme, onToggleTheme }) {
         }
       }, 50);
 
-      const scanFrame = async () => {
+      let busy = false;
+      let lastCheck = 0;
+      const scanFrame = async (ts) => {
         if (!streamRef.current) return;
         const video = videoRef.current;
-        if (video && video.readyState >= 2) {
+        if (!busy && video && video.readyState >= 2 && ts - lastCheck >= 120) {
+          busy = true;
+          lastCheck = ts;
           try {
-            const barcodes = await detector.detect(video);
-            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
-              const rawVal = barcodes[0].rawValue;
+            const rawVal = await detect(video);
+            if (rawVal) {
               setQrInput(extractScanCode(rawVal));
               await verifyQrCode(rawVal);
               return;
             }
           } catch {
             // Continue scanning
+          } finally {
+            busy = false;
           }
         }
         rafRef.current = requestAnimationFrame(scanFrame);

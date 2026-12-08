@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Camera, QrCode, CheckCircle2, XCircle, List, X } from 'lucide-react';
 import { adminApi } from '../services/api';
+import { openCameraStream, createVideoQrDetector } from '../utils/qrCameraScanner';
 
 /**
  * Scan-First QR selector with Camera BarcodeDetector, manual QR code/URL verification,
@@ -68,24 +69,12 @@ export default function QrScannerInput({
     setScanError('');
     setCameraNote('');
 
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraNote('Camera is not available on this browser. Enter QR code manually or select from list.');
-      return;
-    }
-
-    if (!('BarcodeDetector' in window)) {
-      setCameraNote('Live camera QR decoding is not supported in this browser. Paste/type QR code or select from list.');
-      return;
-    }
-
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' }
-      });
+      const stream = await openCameraStream();
       streamRef.current = stream;
       setCameraActive(true);
 
-      const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      const detect = createVideoQrDetector();
 
       setTimeout(() => {
         if (videoRef.current) {
@@ -94,20 +83,25 @@ export default function QrScannerInput({
         }
       }, 50);
 
-      const scanFrame = async () => {
+      let busy = false;
+      let lastCheck = 0;
+      const scanFrame = async (ts) => {
         if (!streamRef.current) return;
         const video = videoRef.current;
-        if (video && video.readyState >= 2) {
+        if (!busy && video && video.readyState >= 2 && ts - lastCheck >= 120) {
+          busy = true;
+          lastCheck = ts;
           try {
-            const barcodes = await detector.detect(video);
-            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
-              const rawVal = barcodes[0].rawValue;
+            const rawVal = await detect(video);
+            if (rawVal) {
               setScanInput(rawVal);
               await verifyAndSelectCode(rawVal);
               return;
             }
           } catch {
             // Continue scanning next frame
+          } finally {
+            busy = false;
           }
         }
         rafRef.current = requestAnimationFrame(scanFrame);
@@ -227,6 +221,7 @@ export default function QrScannerInput({
             <div className="relative rounded-xl overflow-hidden border border-blue-300 dark:border-blue-800 bg-black">
               <video
                 ref={videoRef}
+                autoPlay
                 playsInline
                 muted
                 className="w-full max-h-52 object-cover"
