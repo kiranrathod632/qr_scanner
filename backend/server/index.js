@@ -19,14 +19,27 @@ dotenv.config();
 
 const app = express();
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
+const defaultOrigins = [
+  "http://localhost:5175",
+  "http://localhost:5176",
+  "http://127.0.0.1:5175",
+  "http://127.0.0.1:5176",
+];
+
+const envOrigins = [
+  process.env.ADMIN_PANEL_URL,
+  process.env.WEBSITE_URL,
+  process.env.FRONTEND_URL,
+  ...(process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",") : []),
+]
+  .map((value) => (value || "").trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
+const allowedOrigins = [...new Set([...defaultOrigins, ...envOrigins])];
+
 app.use(
   cors({
-    origin: [
-      "http://localhost:5175",
-      "http://localhost:5176",
-      "http://127.0.0.1:5175",
-      "http://127.0.0.1:5176",
-    ],
+    origin: allowedOrigins,
     credentials: true,
   })
 );
@@ -35,6 +48,13 @@ app.use(express.json({ limit: "12mb" }));
 app.use(express.urlencoded({ extended: true, limit: "12mb" }));
 
 // Health Check (Public)
+app.get("/", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "QR Vehicle Scanner Backend API is running smoothly.",
+  });
+});
+
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
