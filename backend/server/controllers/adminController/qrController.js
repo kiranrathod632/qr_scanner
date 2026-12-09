@@ -21,7 +21,10 @@ import {
   sendCsv,
 } from "../../lib/roleScope.js";
 
-const SCAN_BASE_URL = process.env.WEBSITE_URL || "https://ridetag.in";
+const SCAN_BASE_URL =
+  process.env.CUSTOMER_FRONTEND_URL ||
+  process.env.WEBSITE_URL ||
+  "https://ridetag.in";
 
 const populateInventoryQuery = (query) =>
   query

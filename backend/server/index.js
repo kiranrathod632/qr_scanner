@@ -28,7 +28,9 @@ const defaultOrigins = [
 
 const envOrigins = [
   process.env.ADMIN_PANEL_URL,
+  process.env.ADMIN_FRONTEND_URL,
   process.env.WEBSITE_URL,
+  process.env.CUSTOMER_FRONTEND_URL,
   process.env.FRONTEND_URL,
   ...(process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",") : []),
 ]
