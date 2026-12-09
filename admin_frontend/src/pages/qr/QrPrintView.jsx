@@ -14,6 +14,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { adminApi } from '../../services/api';
+import { getCustomerWebsiteUrl } from '../../services/apiConfig';
 import { downloadBatchQrPdf } from '../../utils/qrPdfExport';
 import EmergencyStickerCard from '../../components/EmergencyStickerCard';
 
@@ -107,7 +108,7 @@ export default function QrPrintView() {
           const entries = await Promise.all(
             slice.map(async (t) => {
               const url = await QRCode.toDataURL(
-                t.qrUrl || `https://ridetag.in/scan/${t.tagCode}`,
+                t.qrUrl || `${getCustomerWebsiteUrl()}/scan/${t.tagCode}`,
                 { width: 160, margin: 1 }
               );
               return [t.tagCode, url];

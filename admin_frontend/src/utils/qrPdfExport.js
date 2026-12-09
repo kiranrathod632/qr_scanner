@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { getCustomerWebsiteUrl } from '../services/apiConfig';
 
 const A4_WIDTH_PT = 595.28;
 const A4_HEIGHT_PT = 841.89;
@@ -262,7 +263,7 @@ async function renderStickerPageCanvas({ batch, pageTags, perSheet, pageIndex, t
   const qrCanvases = await Promise.all(
     pageTags.map(async (tag) => {
       const qrCanvas = document.createElement('canvas');
-      const qrContent = tag.qrUrl || `https://ridetag.in/scan/${tag.tagCode}`;
+      const qrContent = tag.qrUrl || `${getCustomerWebsiteUrl()}/scan/${tag.tagCode}`;
       await QRCode.toCanvas(qrCanvas, qrContent, {
         width: qrPx,
         margin: 1,

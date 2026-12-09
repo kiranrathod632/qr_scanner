@@ -361,23 +361,4 @@ export const adminApi = {
         body: JSON.stringify(body),
       }),
   },
-  publicScan: {
-    getTagInfo: (code) =>
-      apiRequest(`/scan/${encodeURIComponent(code)}`, { skipAuth: true }),
-    notifyOwner: (code, body) =>
-      apiRequest(`/scan/${encodeURIComponent(code)}/notify`, {
-        method: "POST",
-        body: JSON.stringify(body),
-        skipAuth: true,
-      }),
-  },
-  publicWebsite: {
-    getPlans: () => apiRequest("/public/plans", { skipAuth: true }),
-    registerCustomer: (body) =>
-      apiRequest("/public/customer-register", {
-        method: "POST",
-        body: JSON.stringify(body),
-        skipAuth: true,
-      }),
-  },
 };

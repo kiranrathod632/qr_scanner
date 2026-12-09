@@ -16,6 +16,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { adminApi } from '../../services/api';
+import { getCustomerWebsiteUrl } from '../../services/apiConfig';
 import EmergencyStickerCard from '../../components/EmergencyStickerCard';
 
 export default function QrGenerateView() {
@@ -64,7 +65,7 @@ export default function QrGenerateView() {
   }, [fetchBatches]);
 
   const previewTagId = `${cleanPrefix}-${nextSerial}`;
-  const previewScanUrl = `https://ridetag.in/scan/${previewTagId}`;
+  const previewScanUrl = `${getCustomerWebsiteUrl()}/scan/${previewTagId}`;
   const projectedEndNumber = nextSerial + quantity - 1;
 
   useEffect(() => {

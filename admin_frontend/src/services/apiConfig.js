@@ -16,3 +16,23 @@ export function getApiBaseUrl() {
 
   return PROD_API_URL;
 }
+
+/**
+ * Resolves the customer website base URL (used for QR scan links).
+ */
+export function getCustomerWebsiteUrl() {
+  const envUrl = (
+    import.meta.env.VITE_WEBSITE_URL ||
+    import.meta.env.VITE_CUSTOMER_URL ||
+    ""
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  if (envUrl) return envUrl;
+
+  if (typeof window !== "undefined" && LOCAL_HOSTS.has(window.location.hostname)) {
+    return "http://localhost:5175";
+  }
+
+  return "https://ridetag.in";
+}
