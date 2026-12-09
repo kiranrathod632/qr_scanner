@@ -1,0 +1,132 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body {
+    @apply overflow-x-hidden;
+  }
+  body {
+    @apply bg-slate-50 dark:bg-[#0c0f17] text-slate-800 dark:text-slate-100 font-sans antialiased transition-colors duration-200;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-grotesk tracking-tight text-slate-900 dark:text-white;
+  }
+}
+
+/* Card & Surface Classes (White & Blue Palette with Dark Mode) */
+.admin-card {
+  @apply bg-white dark:bg-[#121622] border border-slate-200/90 dark:border-[#1e2436] rounded-2xl shadow-sm transition-all;
+}
+
+.admin-card table th,
+.admin-card table td {
+  @apply whitespace-nowrap;
+}
+
+.admin-btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-500/20 hover:bg-blue-700 active:scale-[0.98] transition disabled:opacity-50;
+}
+
+.admin-btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-[#22293e] bg-white dark:bg-[#151926] px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2234] hover:border-slate-300 active:scale-[0.98] transition;
+}
+
+/* Custom Minimal Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #2a334a;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Front Page Grid & Motion Animations */
+.bg-hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(37, 99, 235, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(37, 99, 235, 0.05) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.dark .bg-hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(96, 165, 250, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(96, 165, 250, 0.07) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+@keyframes rt-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+.animate-rt-float {
+  animation: rt-float 3.4s ease-in-out infinite;
+}
+
+@keyframes rt-scan-beam {
+  0%, 100% { transform: translateY(2px); opacity: 0.7; }
+  50% { transform: translateY(38px); opacity: 1; }
+}
+.animate-rt-scan-beam {
+  animation: rt-scan-beam 1.9s ease-in-out infinite;
+}
+
+@keyframes rt-fade-up {
+  0% { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.animate-rt-fade-up {
+  animation: rt-fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes rt-hazard-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.animate-rt-hazard {
+  animation: rt-hazard-blink 0.9s ease-in-out infinite;
+}
+
+@keyframes rt-kenburns {
+  0% { transform: scale(1) translate3d(0, 0, 0); }
+  100% { transform: scale(1.07) translate3d(-1%, -1%, 0); }
+}
+.animate-rt-kenburns {
+  animation: rt-kenburns 4.2s ease-out forwards;
+}
+
+@keyframes rt-progress-fill {
+  0% { width: 0%; }
+  100% { width: 100%; }
+}
+.animate-rt-progress {
+  animation: rt-progress-fill 4s linear forwards;
+}
+
+@keyframes rt-shimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.animate-rt-shimmer {
+  background-size: 200% 200%;
+  animation: rt-shimmer 5s ease infinite;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+}
